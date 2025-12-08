@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+
+@theme {
+  --color-primary: #1790d7;
+  --color-primary-dark: #0d6fa8;
+  --color-primary-light: #4db3e8;
+  --color-secondary: linear-gradient(to right, #1790d7, #4db3e8);
+}
+
+button{
+  cursor: pointer !important;
+}
+
+@keyframes shine {
+  0% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+.text-shine {
+  background: linear-gradient(
+    180deg,
+    #1790d7 0%,
+    #4db3e8 25%,
+    #6bc5f0 50%,
+    #4db3e8 75%,
+    #1790d7 100%
+  );
+  background-size: 100% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shine 3s ease-in-out infinite;
+}
+
+.swiper-initialized{
+  padding: 1rem !important;
+}
+
+/* Hide default Swiper navigation arrows */
+.swiper-button-next,
+.swiper-button-prev {
+  display: none !important;
+}
+
+/* Hide Swiper pagination dots */
+.swiper-pagination {
+  display: none !important;
+}
