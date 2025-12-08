@@ -261,15 +261,15 @@ const ProductCard = ({ product, index }) => {
               <span className="text-xs text-gray-400 ml-2 line-through">${product.originalPrice}</span>
             )}
           </div>
-          <motion.button
-            onClick={(e) => e.preventDefault()}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            <motion.button
+              onClick={(e) => e.preventDefault()}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
             className="px-4 py-2 bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white rounded-lg font-medium hover:shadow-lg transition-all flex items-center gap-2"
-          >
+            >
             <ShoppingCart className="w-4 h-4" />
             <span className="text-sm">Add to Cart</span>
-          </motion.button>
+            </motion.button>
         </div>
       </div>
     </motion.div>
@@ -332,15 +332,15 @@ const ProductListCard = ({ product }) => {
               <span className="text-xs text-gray-400 ml-2 line-through">${product.originalPrice}</span>
             )}
           </div>
-          <motion.button
-            onClick={(e) => e.preventDefault()}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            <motion.button
+              onClick={(e) => e.preventDefault()}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
             className="px-3 py-2 bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white text-sm font-medium rounded-lg hover:shadow-lg transition-all flex items-center gap-1"
-          >
+            >
             <ShoppingCart className="w-4 h-4" />
             <span className="hidden sm:inline">Add to Cart</span>
-          </motion.button>
+            </motion.button>
         </div>
       </div>
     </motion.div>

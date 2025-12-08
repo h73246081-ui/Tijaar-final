@@ -239,51 +239,51 @@ const CategoryMegaMenu = () => {
                   >
                     {subCategories[activeCategory].products.map((product, index) => (
                       <SwiperSlide key={index} className="!w-40">
-                        <Link 
-                          to={`/product/${product.id || product.title.replace(/\s+/g, '-').toLowerCase()}`}
-                          onClick={() => setIsMenuOpen(false)}
-                        >
-                          <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.05 }}
-                            whileHover={{ y: -3 }}
+                      <Link 
+                        to={`/product/${product.id || product.title.replace(/\s+/g, '-').toLowerCase()}`}
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <motion.div
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.05 }}
+                          whileHover={{ y: -3 }}
                             className="bg-gray-50 rounded-lg overflow-hidden group cursor-pointer hover:shadow-lg transition-all"
-                          >
+                        >
                             <div className="relative h-24 overflow-hidden">
-                              <img
-                                src={product.image}
-                                alt={product.title}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                              />
+                            <img
+                              src={product.image}
+                              alt={product.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
                               <div className="absolute top-1.5 right-1.5">
-                                <button 
-                                  onClick={(e) => e.preventDefault()}
+                              <button 
+                                onClick={(e) => e.preventDefault()}
                                   className="p-1 bg-white/90 rounded-full hover:bg-white transition-colors"
-                                >
+                              >
                                   <Heart className="w-3 h-3 text-gray-500 hover:text-red-500 transition-colors" />
-                                </button>
-                              </div>
-                              {product.tags?.[0] && (
-                                <div className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium text-white bg-gradient-to-r ${categoryColors[activeCategory]}`}>
-                                  {product.tags[0]}
-                                </div>
-                              )}
+                              </button>
                             </div>
+                            {product.tags?.[0] && (
+                                <div className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium text-white bg-gradient-to-r ${categoryColors[activeCategory]}`}>
+                                {product.tags[0]}
+                              </div>
+                            )}
+                          </div>
                             <div className="p-2">
                               <h5 className="text-xs font-semibold text-gray-800 line-clamp-1 mb-1 group-hover:text-[#1790d7] transition-colors">
-                                {product.title}
-                              </h5>
-                              <div className="flex items-center justify-between">
+                              {product.title}
+                            </h5>
+                            <div className="flex items-center justify-between">
                                 <span className="text-[#1790d7] font-bold text-sm">${product.price}</span>
                                 <div className="flex items-center gap-0.5 text-gray-400 text-[10px]">
                                   <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                                  <span>4.8</span>
-                                </div>
+                                <span>4.8</span>
                               </div>
                             </div>
-                          </motion.div>
-                        </Link>
+                          </div>
+                        </motion.div>
+                      </Link>
                       </SwiperSlide>
                     ))}
                   </Swiper>
