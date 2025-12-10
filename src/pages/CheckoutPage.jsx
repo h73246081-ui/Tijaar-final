@@ -14,7 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useCart } from "../context/CartContext";
-import { useAuth } from "../context/AuthContext";
+import useAuth from "../hooks/useAuth";
 
 const CheckoutPage = () => {
   const { cartItems, updateQuantity, removeFromCart, getCartTotal, clearCart } = useCart();

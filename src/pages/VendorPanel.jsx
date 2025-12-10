@@ -29,16 +29,16 @@ import {
   Clock,
   AlertCircle,
 } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+import useAuth from "../hooks/useAuth";
 
 const VendorPanel = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("dashboard");
 
-  const handleLogout = () => {
-    logout();
-    navigate("/");
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
   };
 
   // Mock data

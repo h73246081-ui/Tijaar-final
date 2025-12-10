@@ -11,14 +11,16 @@ import RegisterPage from "./pages/RegisterPage.jsx";
 import CustomerPanel from "./pages/CustomerPanel.jsx";
 import VendorPanel from "./pages/VendorPanel.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
-import ProtectedRoute from "./components/common/ProtectedRoute.jsx";
+import ProtectedRoute from "./middleware/ProtectedRoute.jsx";
 import ScrollToTopButton from "./components/common/ScrollToTopButton.jsx";
+import Snackbar from "./components/common/Snackbar.jsx";
 import Blogs from "./pages/Blogs.jsx";
 import ShopPage from "./pages/ShopPage.jsx";
 import VendorsPage from "./pages/VendorsPage.jsx";
 import VendorDetailPage from "./pages/VendorDetailPage.jsx";
 import AboutUsPage from "./pages/AboutUsPage.jsx";
 import ContactUsPage from "./pages/ContactUsPage.jsx";
+import BlogDetail from "./components/blogs/BlogDetail.jsx";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -71,14 +73,17 @@ function App() {
           <Route path="/category/:categoryName/:subName" element={<ProductPage />} />
           <Route path="/product/:productId" element={<ProductDetailPage />} />
           <Route path="/blogs" element={<Blogs />} />
+          <Route path="/blog/:slug" element={<BlogDetail />} />
           <Route path="/shop" element={<ShopPage />} />
           <Route path="/vendors" element={<VendorsPage />} />
           <Route path="/vendor/:vendorId" element={<VendorDetailPage />} />
           <Route path="/about" element={<AboutUsPage />} />
           <Route path="/contact" element={<ContactUsPage />} />
+          
         </Route>
       </Routes>
       <ScrollToTopButton />
+      <Snackbar />
     </>
   );
 }

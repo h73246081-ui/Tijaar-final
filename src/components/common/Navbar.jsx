@@ -17,7 +17,7 @@ import {
   LayoutDashboard,
   LogOut,
 } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
+import useAuth from "../../hooks/useAuth";
 import { useCart } from "../../context/CartContext";
 import { useWishlist } from "../../context/WishlistContext";
 import CartSidebar from "./CartSidebar";
@@ -40,9 +40,10 @@ const Navbar = () => {
   const cartCount = getCartCount();
   const wishlistCount = wishlistItems.length;
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     setIsOpen(false);
+    navigate("/login");
   };
 
   const handleAvatarClick = () => {
