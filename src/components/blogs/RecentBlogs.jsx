@@ -1,16 +1,43 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { blogs } from "./blogsData";
+import useApiQuery from "../../hooks/useApiQuery";
+import axiosInstance, { imageURL } from "../../api/axiosInstance";
 
 
 const RecentBlogs = () => {
   const navigate = useNavigate();
-
-
-
   const [showMore, setShowMore] = useState(false);
 
-  const stripHtml = (html) => html;
+  const { data, isLoading, isError } = useApiQuery(
+    ["blogs"],
+    async () => {
+      const res = await axiosInstance.get("/blogs");
+      return res?.data || {};
+    },
+    {
+      staleTime: Infinity,
+      cacheTime: Infinity,
+    }
+  );
+
+  const blogs = useMemo(() => {
+    const list = data?.data || data || [];
+    return Array.isArray(list) ? list : [];
+  }, [data]);
+
+  const stripHtml = (html) => html || "";
+
+  if (isLoading) {
+    return (
+      <section className="py-10 px-6 md:px-12 flex items-center justify-center">
+        <DotsLoader size="md" />
+      </section>
+    );
+  }
+
+  if (isError || !blogs.length) {
+    return null;
+  }
 
   const featured = blogs[0];
   const smallBlogs = blogs.slice(1, 4);
@@ -27,7 +54,13 @@ const RecentBlogs = () => {
           <div className="w-full lg:w-[55%] overflow-hidden ">
             <div className="h-64 w-full overflow-hidden">
               <img
-                src={featured.blog_image}
+                src={
+                  featured.thumbnail?.startsWith("http")
+                    ? featured.thumbnail
+                    : featured.thumbnail
+                    ? `${imageURL}${featured.thumbnail}`
+                    : "/assets/sample-image.webp"
+                }
                 className="h-full w-full object-cover hover:scale-105 transition-transform duration-300"
               />
             </div>
@@ -39,7 +72,13 @@ const RecentBlogs = () => {
 
               <div className="flex items-center gap-3 mb-3">
                 <img
-                  src={featured.author_image}
+                  src={
+                    featured.author_image?.startsWith("http")
+                      ? featured.author_image
+                      : featured.author_image
+                      ? `${imageURL}${featured.author_image}`
+                      : "/assets/sample-image.webp"
+                  }
                   className="w-9 h-9 rounded-full object-cover"
                 />
                 <p className="text-gray-500 text-sm">
@@ -51,12 +90,12 @@ const RecentBlogs = () => {
               </div>
 
               <p className="text-gray-600 text-base leading-relaxed mb-4">
-                {stripHtml(featured.blog_discription).slice(0, 380)}...
+                {stripHtml(featured.description).slice(0, 380)}...
               </p>
 
               <button
                 onClick={() =>
-                  navigate(`/blog/${featured.slug}`, { state: featured })
+                  navigate(`/blog/${featured.slug}`)
                 }
                 className="mt-3 py-1 bg-gradient-to-r from-[#1790d7] to-[#4db3e8] border border-gray-300 rounded-xl text-white text-xs w-25   cursor-pointer transition"
               >
@@ -68,10 +107,16 @@ const RecentBlogs = () => {
 
         <div className="w-full lg:w-[45%] flex flex-col gap-10">
           {smallBlogs.map((blog) => (
-            <div key={blog.id} className="flex overflow-hidden transition">
+            <div key={blog.id || blog.slug} className="flex overflow-hidden transition">
               <div className="w-45 h-38 flex-shrink-0 overflow-hidden">
                 <img
-                  src={blog.blog_image}
+                  src={
+                    blog.thumbnail?.startsWith("http")
+                      ? blog.thumbnail
+                      : blog.thumbnail
+                      ? `${imageURL}${blog.thumbnail}`
+                      : "/assets/sample-image.webp"
+                  }
                   className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                 />
               </div>
@@ -83,7 +128,13 @@ const RecentBlogs = () => {
 
                 <div className="flex items-center gap-2 mt-2">
                   <img
-                    src={blog.author_image}
+                  src={
+                    blog.author_image?.startsWith("http")
+                      ? blog.author_image
+                      : blog.author_image
+                      ? `${imageURL}${blog.author_image}`
+                      : "/assets/sample-image.webp"
+                  }
                     className="w-6 h-6 rounded-full object-cover"
                   />
                   <p className="text-gray-500 text-xs">
@@ -95,11 +146,11 @@ const RecentBlogs = () => {
                 </div>
 
                 <p className="text-gray-600 text-xs mt-2 leading-snug">
-                  {stripHtml(blog.blog_discription).slice(0, 40)}...
+                  {stripHtml(blog.description).slice(0, 40)}...
                 </p>
 
                 <button
-                  onClick={() => navigate(`/blog/${blog.slug}`, { state: blog })}
+                onClick={() => navigate(`/blog/${blog.slug}`)}
                   className="mt-3 py-1 bg-gradient-to-r from-[#1790d7] to-[#4db3e8] border border-gray-300 rounded-xl text-white text-xs w-25  hover:text-white cursor-pointer transition"
                 >
                   Read More
@@ -113,8 +164,17 @@ const RecentBlogs = () => {
       {extraBlogs.length > 0 && (
         <div className="mt-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
           {visibleExtraBlogs.map((blog) => (
-            <div key={blog.id} className="overflow-hidden transition w-[350px]">
-              <img src={blog.blog_image} className="h-48 w-full object-cover" />
+            <div key={blog.id || blog.slug} className="overflow-hidden transition w-[350px]">
+              <img
+                src={
+                  blog.thumbnail?.startsWith("http")
+                    ? blog.thumbnail
+                    : blog.thumbnail
+                    ? `${imageURL}${blog.thumbnail}`
+                    : "/assets/sample-image.webp"
+                }
+                className="h-48 w-full object-cover"
+              />
 
               <div className="p-5">
                 <h3 className="text-lg font-semibold text-primary">
@@ -123,7 +183,13 @@ const RecentBlogs = () => {
 
                 <div className="flex items-center gap-3 mt-3 mb-3">
                   <img
-                    src={blog.author_image}
+                    src={
+                      blog.author_image?.startsWith("http")
+                        ? blog.author_image
+                        : blog.author_image
+                        ? `${imageURL}${blog.author_image}`
+                        : "/assets/sample-image.webp"
+                    }
                     className="w-8 h-8 rounded-full object-cover"
                   />
                   <p className="text-gray-500 text-xs">
@@ -135,11 +201,11 @@ const RecentBlogs = () => {
                 </div>
 
                 <p className="text-gray-600 text-sm leading-snug">
-                  {stripHtml(blog.blog_discription).slice(0, 80)}...
+                  {stripHtml(blog.description).slice(0, 80)}...
                 </p>
 
                 <button
-                  onClick={() => navigate(`/blog/${blog.slug}`, { state: blog })}
+                onClick={() => navigate(`/blog/${blog.slug}`)}
                   className="mt-4 py-1 border border-gray-300 rounded-xl text-white text-xs w-25  cursor-pointer transition bg-gradient-to-r from-[#1790d7] to-[#4db3e8]"
                 >
                   Read More

@@ -2,7 +2,8 @@ import axios from "axios";
 import { snackbarBus } from "../context/SnackbarContext";
 import { authBus } from "../context/AuthProvider";
 
-const baseURL = "http://192.168.1.12:8002/api";
+const baseURL = "http://192.168.1.15:8000/api/";
+export const imageURL = "http://192.168.1.15:8000/storage/";
 
 export const axiosInstance = axios.create({
   baseURL,

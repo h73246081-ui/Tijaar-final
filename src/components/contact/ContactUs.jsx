@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
@@ -17,57 +17,9 @@ import {
   Youtube,
   Linkedin,
 } from "lucide-react";
-
-const contactMethods = [
-  {
-    icon: Phone,
-    title: "Phone",
-    value: "+971 50 123 4567",
-    description: "Call us anytime",
-    color: "from-green-500 to-emerald-600",
-  },
-  {
-    icon: Mail,
-    title: "Email",
-    value: "support@demarket.com",
-    description: "Send us an email",
-    color: "from-blue-500 to-indigo-600",
-  },
-  {
-    icon: MapPin,
-    title: "Address",
-    value: "Dubai, United Arab Emirates",
-    description: "Visit our office",
-    color: "from-purple-500 to-pink-600",
-  },
-];
-
-const socialLinks = [
-  { icon: Facebook, name: "Facebook", link: "#", color: "hover:bg-blue-600" },
-  { icon: Twitter, name: "Twitter", link: "#", color: "hover:bg-sky-500" },
-  { icon: Instagram, name: "Instagram", link: "#", color: "hover:bg-pink-600" },
-  { icon: Youtube, name: "YouTube", link: "#", color: "hover:bg-red-600" },
-  { icon: Linkedin, name: "LinkedIn", link: "#", color: "hover:bg-blue-700" },
-];
-
-const faqs = [
-  {
-    question: "How do I track my order?",
-    answer: "You can track your order by logging into your account and visiting the 'My Orders' section. You'll receive tracking information via email once your order ships.",
-  },
-  {
-    question: "What is your return policy?",
-    answer: "We offer a 30-day return policy on most items. Items must be in original condition with tags attached. Please contact our support team to initiate a return.",
-  },
-  {
-    question: "How do I become a vendor?",
-    answer: "To become a vendor, visit our Vendors page and click 'Become a Vendor'. Fill out the application form and our team will review it within 2-3 business days.",
-  },
-  {
-    question: "Do you ship internationally?",
-    answer: "Yes, we ship to most countries worldwide. Shipping costs and delivery times vary by location. Check the product page for shipping information.",
-  },
-];
+import useApiQuery from "../../hooks/useApiQuery";
+import useApiMutation from "../../hooks/useApiMutation";
+import axiosInstance from "../../api/axiosInstance";
 
 const ContactUs = () => {
   const [formData, setFormData] = useState({
@@ -78,13 +30,74 @@ const ContactUs = () => {
   });
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e) => {
+  const { data: footerData } = useApiQuery(
+    ["footer"],
+    async () => {
+      const res = await axiosInstance.get("/footer");
+      return res?.data || {};
+    },
+    {
+      staleTime: Infinity,
+      cacheTime: Infinity,
+    }
+  );
+
+  const contactInfo = footerData?.contact || {};
+  const socialLinks = footerData?.socialLinks || {};
+
+  const contactMethods = useMemo(() => {
+    return [
+      {
+        icon: Phone,
+        title: "Phone",
+        value: contactInfo.phone || "",
+        description: "Call us anytime",
+        color: "from-green-500 to-emerald-600",
+      },
+      {
+        icon: Mail,
+        title: "Email",
+        value: contactInfo.email || "",
+        description: "Send us an email",
+        color: "from-blue-500 to-indigo-600",
+      },
+      {
+        icon: MapPin,
+        title: "Address",
+        value: contactInfo.address || "",
+        description: "Visit our office",
+        color: "from-purple-500 to-pink-600",
+      },
+    ];
+  }, [contactInfo]);
+
+  const socialList = useMemo(() => {
+    return [
+      { icon: Facebook, name: "Facebook", link: socialLinks.facebook || "#", color: "hover:bg-blue-600" },
+      { icon: Twitter, name: "Twitter", link: socialLinks.twitter || "#", color: "hover:bg-sky-500" },
+      { icon: Instagram, name: "Instagram", link: socialLinks.instagram || "#", color: "hover:bg-pink-600" },
+      { icon: Youtube, name: "YouTube", link: socialLinks.youtube || "#", color: "hover:bg-red-600" },
+      { icon: Linkedin, name: "LinkedIn", link: socialLinks.linkedin || "#", color: "hover:bg-blue-700" },
+    ].filter((s) => s.link);
+  }, [socialLinks]);
+
+  const { mutateAsync: sendMessage, isLoading: sending } = useApiMutation(
+    async (payload) => axiosInstance.post("/contact", payload),
+    {
+      onSuccess: () => {
+        setSubmitted(true);
+        setTimeout(() => {
+          setSubmitted(false);
+          setFormData({ name: "", email: "", subject: "", message: "" });
+        }, 3000);
+      },
+    }
+  );
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
-      setFormData({ name: "", email: "", subject: "", message: "" });
-    }, 3000);
+    if (!formData.email || !formData.message) return;
+    await sendMessage(formData);
   };
 
   return (
@@ -162,19 +175,21 @@ const ContactUs = () => {
                 <MapPin className="w-6 h-6 text-[#1790d7]" />
                 <h2 className="text-2xl font-bold text-gray-900">Our Location</h2>
               </div>
-              <p className="text-gray-600 mt-2">Dubai, United Arab Emirates</p>
+              <p className="text-gray-600 mt-2">{contactInfo.address || ""}</p>
             </div>
             <div className="relative h-96 bg-gray-100">
-              <iframe
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3610.198509992!2d55.2708!3d25.2048!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3e5f43496ad9c645%3A0xbde66e5084295162!2sDubai%2C%20United%20Arab%20Emirates!5e0!3m2!1sen!2sus!4v1234567890123!5m2!1sen!2sus"
-                width="100%"
-                height="100%"
-                style={{ border: 0 }}
-                allowFullScreen=""
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="absolute inset-0"
-              ></iframe>
+              {contactInfo.location ? (
+                <iframe
+                  src={contactInfo.location}
+                  width="100%"
+                  height="100%"
+                  style={{ border: 0 }}
+                  allowFullScreen=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="absolute inset-0"
+                ></iframe>
+              ) : null}
             </div>
           </div>
         </motion.div>
@@ -274,28 +289,28 @@ const ContactUs = () => {
                 <h2 className="text-2xl font-bold text-gray-900">Need Immediate Help?</h2>
               </div>
               <p className="text-gray-600 mb-6">
-                Our support team is available 24/7 to assist you with any questions or concerns.
-                You can reach us through live chat, phone, or email.
+                Our support team is here to assist you with any questions or concerns.
+                You can reach us through phone or email.
               </p>
               <div className="space-y-3">
                 <a
-                  href="tel:+971501234567"
+                  href={contactInfo.phone ? `tel:${contactInfo.phone}` : "#"}
                   className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors"
                 >
                   <Phone className="w-5 h-5 text-[#1790d7]" />
                   <div>
                     <p className="font-semibold text-gray-900">Call Us</p>
-                    <p className="text-sm text-gray-500">+971 50 123 4567</p>
+                    <p className="text-sm text-gray-500">{contactInfo.phone || ""}</p>
                   </div>
                 </a>
                 <a
-                  href="mailto:support@demarket.com"
+                  href={contactInfo.email ? `mailto:${contactInfo.email}` : "#"}
                   className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors"
                 >
                   <Mail className="w-5 h-5 text-[#1790d7]" />
                   <div>
                     <p className="font-semibold text-gray-900">Email Us</p>
-                    <p className="text-sm text-gray-500">support@demarket.com</p>
+                    <p className="text-sm text-gray-500">{contactInfo.email || ""}</p>
                   </div>
                 </a>
               </div>
@@ -305,12 +320,13 @@ const ContactUs = () => {
               <h3 className="font-bold text-gray-900 mb-4">Follow Us</h3>
               <p className="text-gray-600 mb-4 text-sm">Stay connected with us on social media</p>
               <div className="flex gap-3">
-                {socialLinks.map((social, index) => {
+                {socialList.map((social, index) => {
                   const Icon = social.icon;
                   return (
                     <a
                       key={index}
                       href={social.link}
+                      target="_blank"
                       className={`p-3 bg-gray-50 rounded-xl text-gray-600 hover:text-white ${social.color} transition-all`}
                     >
                       <Icon className="w-5 h-5" />

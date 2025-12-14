@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { subCategories } from "../../data/Subcategories";
 import { Link } from "react-router-dom";
+import useApiQuery from "../../hooks/useApiQuery";
+import { getCategories } from "../../services/categoriesService";
+import { imageURL } from "../../api/axiosInstance";
+import DotsLoader from "../common/DotsLoader";
 import {
   Car,
   Building2,
@@ -57,13 +60,30 @@ const categoryColors = {
 };
 
 const AllCategory = () => {
-  const categoryNames = Object.keys(subCategories);
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState("grid");
 
-  const filteredCategories = categoryNames.filter((cat) =>
-    cat.toLowerCase().includes(searchQuery.toLowerCase())
+  // Fetch categories from API
+  const { data: categoriesResponse, isLoading } = useApiQuery(
+    ["categories"],
+    () => getCategories()
   );
+
+  // Extract categories from API response
+  const categories = useMemo(() => {
+    if (!categoriesResponse?.data) return [];
+    const data = categoriesResponse.data;
+    return Array.isArray(data) ? data : (data.categories || data.data || []);
+  }, [categoriesResponse]);
+
+  // Filter categories based on search query
+  const filteredCategories = useMemo(() => {
+    if (!categories.length) return [];
+    return categories.filter((cat) => {
+      const name = cat.name || cat.title || "";
+      return name.toLowerCase().includes(searchQuery.toLowerCase());
+    });
+  }, [categories, searchQuery]);
 
   return (
     <div className="py-10 lg:py-16 px-4 lg:px-16 bg-gray-50 min-h-screen">
@@ -76,7 +96,9 @@ const AllCategory = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
               <h1 className="text-2xl lg:text-3xl font-bold text-gray-800">All Categories</h1>
-              <p className="text-gray-500 mt-1">Browse {categoryNames.length} categories with 100K+ products</p>
+              <p className="text-gray-500 mt-1">
+                Browse {categories.length} {categories.length === 1 ? "category" : "categories"} with 100K+ products
+              </p>
             </div>
             
             <div className="flex items-center gap-3">
@@ -108,37 +130,61 @@ const AllCategory = () => {
           </div>
         </motion.div>
 
-        {viewMode === "grid" ? (
+        {isLoading ? (
+          <div className="text-center py-16 flex items-center justify-center">
+            <DotsLoader size="md" />
+          </div>
+        ) : filteredCategories.length === 0 ? (
+          <div className="text-center py-16">
+            <p className="text-gray-500">
+              {searchQuery ? `No categories found matching "${searchQuery}"` : "No categories available"}
+            </p>
+          </div>
+        ) : viewMode === "grid" ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 lg:gap-6">
             {filteredCategories.map((cat, index) => {
-              const Icon = categoryIcons[cat] || MoreHorizontal;
+              const categoryName = cat.name || cat.title || "";
+              const categorySlug = cat.slug || cat.id || categoryName.toLowerCase().replace(/\s+/g, "-");
+              const subcategoriesCount = cat.subcategories_count || cat.subcategories?.length || cat.items?.length || 0;
+              const productsCount = cat.products_count || cat.products?.length || 0;
+              const iconKey = cat.iconKey || categoryName;
+              const colorKey = cat.colorKey || categoryName;
+              const Icon = categoryIcons[iconKey] || MoreHorizontal;
+              const colorClass = categoryColors[colorKey] || categoryColors.Other;
+              const categoryImage = cat.image || cat.image_url || cat.icon;
+              const imageSrc = categoryImage ? (categoryImage.startsWith("http") ? categoryImage : `${imageURL}${categoryImage}`) : null;
+              
               return (
                 <motion.div
-                  key={cat}
+                  key={cat.id || index}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.03 }}
                 >
-                  <Link to={`/category/${cat}`}>
+                  <Link to={`/category/${categorySlug}`}>
                     <motion.div
                       whileHover={{ y: -5 }}
                       className="bg-white rounded-2xl p-4 lg:p-6 shadow-sm hover:shadow-xl border border-gray-100 transition-all duration-300 group cursor-pointer"
                     >
-                      <div className={`w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br ${categoryColors[cat]} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300`}>
+                      <div className={`w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300 overflow-hidden`}>
+                        {imageSrc ? (
+                          <img src={imageSrc} alt={categoryName} className="w-full h-full object-cover" />
+                        ) : (
                         <Icon className="w-6 h-6 lg:w-7 lg:h-7 text-white" />
+                        )}
                       </div>
                       
                       <h3 className="font-semibold text-gray-900 mb-1 group-hover:text-[#1790d7] transition-colors text-sm lg:text-base">
-                        {cat}
+                        {categoryName}
                       </h3>
                       
                       <p className="text-xs lg:text-sm text-gray-500">
-                        {subCategories[cat].items.length} subcategories
+                        {subcategoriesCount} {subcategoriesCount === 1 ? "subcategory" : "subcategories"}
                       </p>
                       
                       <div className="mt-3 pt-3 border-t border-gray-100">
                         <p className="text-xs text-[#1790d7] font-medium">
-                          {subCategories[cat].products.length * 200}+ products
+                          {productsCount > 0 ? `${productsCount}+` : "0"} products
                         </p>
                       </div>
                     </motion.div>
@@ -150,38 +196,55 @@ const AllCategory = () => {
         ) : (
           <div className="space-y-3">
             {filteredCategories.map((cat, index) => {
-              const Icon = categoryIcons[cat] || MoreHorizontal;
+              const categoryName = cat.name || cat.title || "";
+              const categorySlug = cat.slug || cat.id || categoryName.toLowerCase().replace(/\s+/g, "-");
+              const subcategoriesCount = cat.subcategories_count || cat.subcategories?.length || cat.items?.length || 0;
+              const productsCount = cat.products_count || cat.products?.length || 0;
+              const subcategories = cat.subcategories || cat.items || [];
+              const iconKey = cat.iconKey || categoryName;
+              const colorKey = cat.colorKey || categoryName;
+              const Icon = categoryIcons[iconKey] || MoreHorizontal;
+              const colorClass = categoryColors[colorKey] || categoryColors.Other;
+              const categoryImage = cat.image || cat.image_url || cat.icon;
+              const imageSrc = categoryImage ? (categoryImage.startsWith("http") ? categoryImage : `${imageURL}${categoryImage}`) : null;
+              
               return (
                 <motion.div
-                  key={cat}
+                  key={cat.id || index}
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: index * 0.03 }}
                 >
-                  <Link to={`/category/${cat}`}>
+                  <Link to={`/category/${categorySlug}`}>
                     <motion.div
                       whileHover={{ x: 5 }}
                       className="bg-white rounded-xl p-4 shadow-sm hover:shadow-lg border border-gray-100 transition-all duration-300 flex items-center gap-4 group"
                     >
-                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${categoryColors[cat]} flex items-center justify-center shrink-0`}>
+                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center shrink-0 overflow-hidden`}>
+                        {imageSrc ? (
+                          <img src={imageSrc} alt={categoryName} className="w-full h-full object-cover" />
+                        ) : (
                         <Icon className="w-6 h-6 text-white" />
+                        )}
                       </div>
                       
                       <div className="flex-1 min-w-0">
                         <h3 className="font-semibold text-gray-900 group-hover:text-[#1790d7] transition-colors">
-                          {cat}
+                          {categoryName}
                         </h3>
                         <p className="text-sm text-gray-500 truncate">
-                          {subCategories[cat].items.slice(0, 3).join(", ")}...
+                          {subcategories.length > 0 
+                            ? subcategories.slice(0, 3).map(s => s.name || s).join(", ") + "..."
+                            : "No subcategories"}
                         </p>
                       </div>
                       
                       <div className="text-right shrink-0">
                         <p className="text-sm font-semibold text-[#1790d7]">
-                          {subCategories[cat].products.length * 200}+ products
+                          {productsCount > 0 ? `${productsCount}+` : "0"} products
                         </p>
                         <p className="text-xs text-gray-500">
-                          {subCategories[cat].items.length} subcategories
+                          {subcategoriesCount} {subcategoriesCount === 1 ? "subcategory" : "subcategories"}
                         </p>
                       </div>
                     </motion.div>
@@ -189,12 +252,6 @@ const AllCategory = () => {
                 </motion.div>
               );
             })}
-          </div>
-        )}
-
-        {filteredCategories.length === 0 && (
-          <div className="text-center py-16">
-            <p className="text-gray-500">No categories found matching "{searchQuery}"</p>
           </div>
         )}
       </div>

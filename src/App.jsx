@@ -6,6 +6,7 @@ import AllCategoryPage from "./pages/AllCategoryPage.jsx";
 import AllSubCategoryPage from "./pages/AllSubCategoryPage.jsx";
 import ProductPage from "./pages/ProductPage.jsx";
 import ProductDetailPage from "./pages/ProductDetailPage.jsx";
+import BrandProductsPage from "./pages/BrandProductsPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import CustomerPanel from "./pages/CustomerPanel.jsx";
@@ -70,11 +71,12 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/all-categories" element={<AllCategoryPage />} />
           <Route path="/category/:name" element={<AllSubCategoryPage />} />
-          <Route path="/category/:categoryName/:subName" element={<ProductPage />} />
+          <Route path="/category/:name/:subName" element={<AllSubCategoryPage />} />
           <Route path="/product/:productId" element={<ProductDetailPage />} />
           <Route path="/blogs" element={<Blogs />} />
           <Route path="/blog/:slug" element={<BlogDetail />} />
           <Route path="/shop" element={<ShopPage />} />
+          <Route path="/brand/:slug" element={<BrandProductsPage />} />
           <Route path="/vendors" element={<VendorsPage />} />
           <Route path="/vendor/:vendorId" element={<VendorDetailPage />} />
           <Route path="/about" element={<AboutUsPage />} />

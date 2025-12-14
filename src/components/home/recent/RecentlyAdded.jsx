@@ -1,88 +1,67 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Heart, Clock, MapPin, Sparkles, ChevronRight, ChevronLeft } from "lucide-react";
+import { Heart, Clock, MapPin, Sparkles, ChevronRight, ChevronLeft, ShoppingCart } from "lucide-react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Autoplay } from "swiper/modules";
+import useApiQuery from "../../../hooks/useApiQuery";
+import axiosInstance, { imageURL } from "../../../api/axiosInstance";
+import { useCart } from "../../../context/CartContext";
+import { useWishlist } from "../../../context/WishlistContext";
+import { useSnackbar } from "../../../context/SnackbarContext";
+import DotsLoader from "../../common/DotsLoader";
 import "swiper/css";
 import "swiper/css/navigation";
 
-const recentItems = [
-  {
-    id: 1,
-    title: "Gaming Laptop RTX 4080",
-    price: 2499,
-    location: "Al Barsha",
-    image: "/assets/sample-image.webp",
-    category: "Electronics",
-    time: "Just now",
-  },
-  {
-    id: 2,
-    title: "Vintage Dining Table",
-    price: 850,
-    location: "Jumeirah",
-    image: "/assets/sample-image.webp",
-    category: "Furniture",
-    time: "5 mins ago",
-  },
-  {
-    id: 3,
-    title: "Mountain Bike - Trek",
-    price: 1200,
-    location: "Sports City",
-    image: "/assets/sample-image.webp",
-    category: "Sports",
-    time: "12 mins ago",
-  },
-  {
-    id: 4,
-    title: "Persian Cat - Female",
-    price: 500,
-    location: "Mirdif",
-    image: "/assets/sample-image.webp",
-    category: "Animals",
-    time: "18 mins ago",
-  },
-  {
-    id: 5,
-    title: "DJI Mavic 3 Pro Drone",
-    price: 1800,
-    location: "DIFC",
-    image: "/assets/sample-image.webp",
-    category: "Electronics",
-    time: "25 mins ago",
-  },
-  {
-    id: 6,
-    title: "Baby Stroller - Bugaboo",
-    price: 450,
-    location: "Arabian Ranches",
-    image: "/assets/sample-image.webp",
-    category: "Family",
-    time: "32 mins ago",
-  },
-  {
-    id: 7,
-    title: "Camping Tent 6 Person",
-    price: 280,
-    location: "Al Quoz",
-    image: "/assets/sample-image.webp",
-    category: "Camping",
-    time: "45 mins ago",
-  },
-  {
-    id: 8,
-    title: "Professional Camera Kit",
-    price: 3200,
-    location: "Media City",
-    image: "/assets/sample-image.webp",
-    category: "Electronics",
-    time: "1 hour ago",
-  },
-];
+const formatTimeAgo = (isoString) => {
+  if (!isoString) return "N/A";
+  const date = new Date(isoString);
+  const now = new Date();
+  const seconds = Math.floor((now - date) / 1000);
+
+  if (seconds < 60) return "Just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min${minutes > 1 ? 's' : ''} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days > 1 ? 's' : ''} ago`;
+};
 
 const RecentlyAdded = () => {
+  const { addToCart } = useCart();
+  const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
+  const { showSuccess } = useSnackbar();
+
+  const { data, isLoading, isError } = useApiQuery(
+    ["products-recent"],
+    async () => {
+      const res = await axiosInstance.get("/products-recent");
+      return res?.data || {};
+    },
+    {
+      staleTime: Infinity,
+      cacheTime: Infinity,
+    }
+  );
+
+  const recentItems = useMemo(() => {
+    const list = data?.data || data || [];
+    return Array.isArray(list) ? list : [];
+  }, [data]);
+
+  if (isLoading) {
+    return (
+      <div className="py-16 px-4 lg:px-16 flex items-center justify-center">
+        <DotsLoader size="md" />
+      </div>
+    );
+  }
+
+  if (isError || !recentItems.length) {
+    return null;
+  }
+
   return (
     <div className="py-16 px-4 lg:px-16">
       <motion.div
@@ -130,9 +109,56 @@ const RecentlyAdded = () => {
         }}
         className="recent-swiper"
       >
-        {recentItems.map((item, index) => (
-          <SwiperSlide key={item.id}>
-            <Link to={`/product/${item.id}`}>
+        {recentItems.map((item, index) => {
+          const thumb = item.thumbnail || item.image;
+          const imageSrc = thumb
+            ? thumb.startsWith("http")
+              ? thumb
+              : `${imageURL}${thumb}`
+            : "/assets/sample-image.webp";
+          const categoryName = item.category?.name || item.category || "";
+          const price = Number(item.price || 0);
+          const location = item.location || "";
+          const time = item.time || item.created_at ? formatTimeAgo(item.created_at) : "";
+          const productId = item.id || item.slug || item.title?.replace(/\s+/g, '-').toLowerCase();
+          const isWishlisted = isInWishlist(productId);
+
+          const handleAddToCart = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            addToCart({
+              id: productId,
+              title: item.title || item.name,
+              price: price,
+              originalPrice: item.originalPrice,
+              image: imageSrc,
+              vendor: item.vendor_name || item.vendor || "N/A",
+            });
+            showSuccess("Product added to cart!");
+          };
+
+          const handleWishlistToggle = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (isWishlisted) {
+              removeFromWishlist(productId);
+              showSuccess("Product removed from wishlist");
+            } else {
+              addToWishlist({
+                id: productId,
+                title: item.title || item.name,
+                price: price,
+                originalPrice: item.originalPrice,
+                image: imageSrc,
+                vendor: item.vendor_name || item.vendor || "N/A",
+              });
+              showSuccess("Product added to wishlist!");
+            }
+          };
+
+          return (
+          <SwiperSlide key={item.id || item.slug || index}>
+            <Link to={`/product/${item.slug || item.id || ""}`}>
               <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}
                 whileInView={{ opacity: 1, scale: 1 }}
@@ -143,46 +169,65 @@ const RecentlyAdded = () => {
               >
                 <div className="relative h-36 overflow-hidden">
                   <img
-                    src={item.image}
-                    alt={item.title}
+                  src={imageSrc}
+                  alt={item.title || item.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   
+                {time && time !== "N/A" ? (
                   <div className="absolute top-2 left-2 flex items-center gap-1 bg-green-500 text-white px-2 py-0.5 rounded-full text-xs font-medium">
                     <Clock className="w-3 h-3" />
-                    {item.time}
+                    {time}
                   </div>
+                ) : null}
 
-                  <button 
-                    onClick={(e) => e.preventDefault()}
-                    className="absolute top-2 right-2 p-1.5 bg-white/80 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                  <motion.button
+                    onClick={handleWishlistToggle}
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    className={`absolute top-2 right-2 p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 ${
+                      isWishlisted ? "bg-red-500 text-white" : "bg-white/80 text-gray-600"
+                    }`}
                   >
-                    <Heart className="w-4 h-4 text-gray-600 hover:text-red-500 hover:fill-red-500 transition-colors" />
-                  </button>
+                    <Heart className={`w-4 h-4 ${isWishlisted ? "fill-current" : ""} transition-colors`} />
+                  </motion.button>
 
                   <div className="absolute bottom-2 left-2 bg-black/50 backdrop-blur-sm text-white px-2 py-0.5 rounded text-xs">
-                    {item.category}
+                    {categoryName}
                   </div>
                 </div>
 
                 <div className="p-3">
                   <h3 className="font-semibold text-gray-900 text-sm line-clamp-1 mb-1 group-hover:text-[#1790d7] transition-colors">
-                    {item.title}
+                    {item.title || item.name}
                   </h3>
 
-                  <div className="flex items-center gap-1 text-gray-400 text-xs mb-2">
-                    <MapPin className="w-3 h-3" />
-                    <span className="line-clamp-1">{item.location}</span>
-                  </div>
+                  {location ? (
+                    <div className="flex items-center gap-1 text-gray-400 text-xs mb-2">
+                      <MapPin className="w-3 h-3" />
+                      <span className="line-clamp-1">{location}</span>
+                    </div>
+                  ) : null}
 
-                  <p className="text-lg font-bold text-[#1790d7]">
-                    ${item.price.toLocaleString()}
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-lg font-bold text-[#1790d7]">
+                      ${price.toLocaleString()}
+                    </p>
+                    <motion.button
+                      onClick={handleAddToCart}
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                      className="p-2 bg-[#1790d7] text-white rounded-lg hover:bg-[#4db3e8] transition-colors opacity-0 group-hover:opacity-100"
+                    >
+                      <ShoppingCart className="w-4 h-4" />
+                    </motion.button>
+                  </div>
                 </div>
               </motion.div>
             </Link>
           </SwiperSlide>
-        ))}
+        );
+        })}
       </Swiper>
     </div>
   );

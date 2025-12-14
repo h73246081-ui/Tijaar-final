@@ -1,71 +1,67 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Heart, Timer, Flame, Percent, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { Heart, Timer, Flame, Percent, ArrowRight, ChevronLeft, ChevronRight, ShoppingCart } from "lucide-react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Navigation } from "swiper/modules";
+import useApiQuery from "../../../hooks/useApiQuery";
+import axiosInstance, { imageURL } from "../../../api/axiosInstance";
+import { useCart } from "../../../context/CartContext";
+import { useWishlist } from "../../../context/WishlistContext";
+import { useSnackbar } from "../../../context/SnackbarContext";
+import DotsLoader from "../../common/DotsLoader";
 import "swiper/css";
 import "swiper/css/navigation";
 
-const deals = [
-  {
-    id: 1,
-    title: "Gaming Console Bundle",
-    originalPrice: 599,
-    salePrice: 449,
-    discount: 25,
-    image: "/assets/sample-image.webp",
-    endsIn: "2h 45m",
-    sold: 78,
-    total: 100,
-  },
-  {
-    id: 2,
-    title: "Smart Watch Pro Max",
-    originalPrice: 399,
-    salePrice: 279,
-    discount: 30,
-    image: "/assets/sample-image.webp",
-    endsIn: "5h 12m",
-    sold: 45,
-    total: 80,
-  },
-  {
-    id: 3,
-    title: "Wireless Noise Cancelling Headphones",
-    originalPrice: 349,
-    salePrice: 199,
-    discount: 43,
-    image: "/assets/sample-image.webp",
-    endsIn: "1h 30m",
-    sold: 92,
-    total: 100,
-  },
-  {
-    id: 4,
-    title: "4K Action Camera",
-    originalPrice: 299,
-    salePrice: 179,
-    discount: 40,
-    image: "/assets/sample-image.webp",
-    endsIn: "3h 20m",
-    sold: 60,
-    total: 75,
-  },
-  {
-    id: 5,
-    title: "Robot Vacuum Cleaner",
-    originalPrice: 499,
-    salePrice: 329,
-    discount: 34,
-    image: "/assets/sample-image.webp",
-    endsIn: "8h 15m",
-    sold: 33,
-    total: 50,
-  },
-];
-
 const DealsSlider = () => {
+  const { addToCart } = useCart();
+  const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
+  const { showSuccess } = useSnackbar();
+
+  const { data, isLoading, isError } = useApiQuery(
+    ["deals"],
+    async () => {
+      const res = await axiosInstance.get("/deals");
+      return res?.data || {};
+    },
+    {
+      staleTime: Infinity,
+      cacheTime: Infinity,
+    }
+  );
+
+  const deals = useMemo(() => {
+    const list = data?.data || data || [];
+    return Array.isArray(list) ? list : [];
+  }, [data]);
+
+  if (isLoading) {
+    return (
+      <div className="py-16 px-4 lg:px-16 bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 flex items-center justify-center">
+        <DotsLoader size="md" />
+      </div>
+    );
+  }
+
+  if (isError || !deals.length) {
+    return null;
+  }
+
+  const formatEndsIn = (endsAt) => {
+    if (!endsAt) return "";
+    try {
+      const end = new Date(endsAt);
+      const now = new Date();
+      const diffMs = end - now;
+      if (diffMs <= 0) return "Ended";
+      const hours = Math.floor(diffMs / (1000 * 60 * 60));
+      const minutes = Math.floor((diffMs / (1000 * 60)) % 60);
+      return `${hours}h ${minutes}m`;
+    } catch {
+      return "";
+    }
+  };
+
   return (
     <div className="py-16 px-4 lg:px-16 bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 relative overflow-hidden">
       <div className="absolute inset-0">
@@ -131,80 +127,148 @@ const DealsSlider = () => {
           }}
           className="deals-swiper"
         >
-          {deals.map((deal, index) => (
-            <SwiperSlide key={deal.id}>
-              <Link to={`/product/${deal.id}`}>
-                <motion.div
-                  initial={{ opacity: 0, y: 30 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: index * 0.1 }}
-                  whileHover={{ y: -8, scale: 1.02 }}
-                  className="bg-white rounded-2xl overflow-hidden shadow-xl cursor-pointer"
-                >
-                  <div className="relative h-48 overflow-hidden bg-gray-100">
-                    <img
-                      src={deal.image}
-                      alt={deal.title}
-                      className="w-full h-full object-cover"
-                    />
-                    
-                    <div className="absolute top-3 left-3 flex items-center gap-1 bg-red-600 text-white px-3 py-1.5 rounded-full font-bold text-sm">
-                      <Percent className="w-4 h-4" />
-                      {deal.discount}% OFF
-                    </div>
+          {deals.map((deal, index) => {
+            const product = deal.product || {};
+            const thumb = product.thumbnail;
+            const imageSrc = thumb
+              ? thumb.startsWith("http")
+                ? thumb
+                : `${imageURL}${thumb}`
+              : "/assets/sample-image.webp";
 
-                    <button 
-                      onClick={(e) => e.preventDefault()}
-                      className="absolute top-3 right-3 p-2 bg-white rounded-full shadow-md hover:scale-110 transition-transform"
-                    >
-                      <Heart className="w-5 h-5 text-gray-600 hover:text-red-500 hover:fill-red-500 transition-colors" />
-                    </button>
+            const discountPercent = deal.discount_percent || deal.discountPercent || 0;
+            const discountedPrice = deal.discounted_price || deal.discountedPrice || product.price || 0;
+            const originalPrice = product.price || 0;
+            const endsIn = formatEndsIn(deal.ends_at || deal.endsAt);
+            const sold = product.sold || 0;
+            const total = product.stock || product.total || 0;
+            const available = total ? total - sold : null;
+            const progress = total ? Math.min(100, Math.max(0, (sold / total) * 100)) : 0;
+            const productId = product.id || product.slug || product.title?.replace(/\s+/g, '-').toLowerCase();
+            const isWishlisted = isInWishlist(productId);
 
-                    <div className="absolute bottom-3 left-3 flex items-center gap-2 bg-black/70 backdrop-blur-sm text-white px-3 py-1.5 rounded-full">
-                      <Timer className="w-4 h-4 text-amber-400" />
-                      <span className="text-sm font-medium">Ends in {deal.endsIn}</span>
-                    </div>
-                  </div>
+            const handleAddToCart = (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              addToCart({
+                id: productId,
+                title: product.title || product.name,
+                price: discountedPrice,
+                originalPrice: originalPrice,
+                image: imageSrc,
+                vendor: product.vendor_name || product.vendor || "N/A",
+              });
+              showSuccess("Deal added to cart!");
+            };
 
-                  <div className="p-5">
-                    <h3 className="font-bold text-gray-900 text-lg line-clamp-1 mb-3 hover:text-red-600 transition-colors">
-                      {deal.title}
-                    </h3>
+            const handleWishlistToggle = (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (isWishlisted) {
+                removeFromWishlist(productId);
+                showSuccess("Product removed from wishlist");
+              } else {
+                addToWishlist({
+                  id: productId,
+                  title: product.title || product.name,
+                  price: discountedPrice,
+                  originalPrice: originalPrice,
+                  image: imageSrc,
+                  vendor: product.vendor_name || product.vendor || "N/A",
+                });
+                showSuccess("Product added to wishlist!");
+              }
+            };
 
-                    <div className="flex items-center gap-3 mb-4">
-                      <span className="text-2xl font-bold text-red-600">
-                        ${deal.salePrice}
-                      </span>
-                      <span className="text-gray-400 line-through text-lg">
-                        ${deal.originalPrice}
-                      </span>
-                    </div>
-
-                    <div className="mb-4">
-                      <div className="flex justify-between text-sm text-gray-500 mb-1">
-                        <span>Sold: {deal.sold}</span>
-                        <span>Available: {deal.total - deal.sold}</span>
+            return (
+              <SwiperSlide key={deal.id || product.id || index}>
+                <Link to={`/product/${product.slug || product.id || ""}`}>
+                  <motion.div
+                    initial={{ opacity: 0, y: 30 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.5, delay: index * 0.1 }}
+                    whileHover={{ y: -8, scale: 1.02 }}
+                    className="bg-white rounded-2xl overflow-hidden shadow-xl cursor-pointer"
+                  >
+                    <div className="relative h-48 overflow-hidden bg-gray-100">
+                      <img
+                        src={imageSrc}
+                        alt={product.title || "Deal Product"}
+                        className="w-full h-full object-cover"
+                      />
+                      
+                      <div className="absolute top-3 left-3 flex items-center gap-1 bg-red-600 text-white px-3 py-1.5 rounded-full font-bold text-sm">
+                        <Percent className="w-4 h-4" />
+                        {discountPercent}% OFF
                       </div>
-                      <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          whileInView={{ width: `${(deal.sold / deal.total) * 100}%` }}
-                          viewport={{ once: true }}
-                          transition={{ duration: 1, delay: 0.3 }}
-                          className="h-full bg-gradient-to-r from-red-500 to-orange-500 rounded-full"
-                        ></motion.div>
-                      </div>
+
+                      <motion.button
+                        onClick={handleWishlistToggle}
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.9 }}
+                        className={`absolute top-3 right-3 p-2 rounded-full shadow-md transition-transform ${
+                          isWishlisted ? "bg-red-500 text-white" : "bg-white text-gray-600"
+                        }`}
+                      >
+                        <Heart className={`w-5 h-5 ${isWishlisted ? "fill-current" : ""} transition-colors`} />
+                      </motion.button>
+
+                      {endsIn && (
+                        <div className="absolute bottom-3 left-3 flex items-center gap-2 bg-black/70 backdrop-blur-sm text-white px-3 py-1.5 rounded-full">
+                          <Timer className="w-4 h-4 text-amber-400" />
+                          <span className="text-sm font-medium">Ends in {endsIn}</span>
+                        </div>
+                      )}
                     </div>
 
-                    <span className="block w-full py-3 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-xl font-semibold text-center hover:shadow-lg active:scale-95 transition-all duration-300">
-                      Grab This Deal
-                    </span>
-                  </div>
-                </motion.div>
-              </Link>
-            </SwiperSlide>
-          ))}
+                    <div className="p-5">
+                      <h3 className="font-bold text-gray-900 text-lg line-clamp-1 mb-3 hover:text-red-600 transition-colors">
+                        {product.title || "Deal Product"}
+                      </h3>
+
+                      <div className="flex items-center gap-3 mb-4">
+                        <span className="text-2xl font-bold text-red-600">
+                          ${discountedPrice}
+                        </span>
+                        <span className="text-gray-400 line-through text-lg">
+                          ${originalPrice}
+                        </span>
+                      </div>
+
+                      {total ? (
+                        <div className="mb-4">
+                          <div className="flex justify-between text-sm text-gray-500 mb-1">
+                            <span>Sold: {sold}</span>
+                            <span>Available: {available}</span>
+                          </div>
+                          <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <motion.div
+                              initial={{ width: 0 }}
+                              whileInView={{ width: `${progress}%` }}
+                              viewport={{ once: true }}
+                              transition={{ duration: 1, delay: 0.3 }}
+                              className="h-full bg-gradient-to-r from-red-500 to-orange-500 rounded-full"
+                            ></motion.div>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      <motion.button
+                        onClick={handleAddToCart}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        className="w-full py-3 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-xl font-semibold hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2"
+                      >
+                        <ShoppingCart className="w-4 h-4" />
+                        <span>Grab This Deal</span>
+                      </motion.button>
+                    </div>
+                  </motion.div>
+                </Link>
+              </SwiperSlide>
+            );
+          })}
         </Swiper>
       </div>
     </div>

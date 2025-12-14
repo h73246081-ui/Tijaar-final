@@ -16,3 +16,6 @@ export const updateOrder = (id, data) =>
 export const deleteOrder = (id) =>
   axiosInstance.delete(endpoints.orders.remove(id)).catch(handleApiError);
 
+export const checkout = (data) =>
+  axiosInstance.post(endpoints.orders.checkout, data).catch(handleApiError);
+

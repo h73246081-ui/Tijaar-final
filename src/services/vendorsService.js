@@ -13,3 +13,26 @@ export const getVendorProducts = (id, params) =>
 export const getVendorReviews = (id, params) =>
   axiosInstance.get(endpoints.vendors.reviews(id), { params }).catch(handleApiError);
 
+// Vendor Profile (authenticated vendor)
+export const getVendorProfile = () =>
+  axiosInstance.get(endpoints.vendors.profile.show).catch(handleApiError);
+
+export const updateVendorProfile = (data) =>
+  axiosInstance.put(endpoints.vendors.profile.update, data).catch(handleApiError);
+
+// Vendor Products (authenticated vendor)
+export const getMyVendorProducts = (params) =>
+  axiosInstance.get(endpoints.vendors.vendorProducts.list, { params }).catch(handleApiError);
+
+export const createVendorProduct = (data) =>
+  axiosInstance.post(endpoints.vendors.vendorProducts.create, data).catch(handleApiError);
+
+export const getVendorProduct = (id) =>
+  axiosInstance.get(endpoints.vendors.vendorProducts.detail(id)).catch(handleApiError);
+
+export const updateVendorProduct = (id, data) =>
+  axiosInstance.put(endpoints.vendors.vendorProducts.update(id), data).catch(handleApiError);
+
+export const deleteVendorProduct = (id) =>
+  axiosInstance.delete(endpoints.vendors.vendorProducts.delete(id)).catch(handleApiError);
+

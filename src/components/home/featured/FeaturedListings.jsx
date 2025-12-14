@@ -1,78 +1,17 @@
-import React from "react";
+import React, { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Heart, Star, BadgeCheck, Store, Truck, ChevronLeft, ChevronRight } from "lucide-react";
+import { Heart, Star, BadgeCheck, Store, Truck, ChevronLeft, ChevronRight, ShoppingCart } from "lucide-react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Navigation } from "swiper/modules";
+import useApiQuery from "../../../hooks/useApiQuery";
+import axiosInstance, { imageURL } from "../../../api/axiosInstance";
+import { useCart } from "../../../context/CartContext";
+import { useWishlist } from "../../../context/WishlistContext";
+import { useSnackbar } from "../../../context/SnackbarContext";
+import DotsLoader from "../../common/DotsLoader";
 import "swiper/css";
 import "swiper/css/navigation";
-
-const featuredProducts = [
-  {
-    id: 1,
-    title: "iPhone 15 Pro Max 256GB",
-    price: 1299,
-    originalPrice: 1499,
-    vendor: "TechStore Pro",
-    image: "/assets/sample-image.webp",
-    badge: "Best Seller",
-    rating: 4.9,
-    reviews: 1250,
-    shipping: "Free Shipping",
-    inStock: true,
-  },
-  {
-    id: 2,
-    title: "Designer Leather Jacket",
-    price: 299,
-    originalPrice: 399,
-    vendor: "Fashion Hub",
-    image: "/assets/sample-image.webp",
-    badge: "On Sale",
-    rating: 4.8,
-    reviews: 856,
-    shipping: "Free Shipping",
-    inStock: true,
-  },
-  {
-    id: 3,
-    title: "Modern Sofa Set 3-Piece",
-    price: 1899,
-    originalPrice: 2299,
-    vendor: "Home Essentials",
-    image: "/assets/sample-image.webp",
-    badge: "New Arrival",
-    rating: 4.7,
-    reviews: 342,
-    shipping: "Free Delivery",
-    inStock: true,
-  },
-  {
-    id: 4,
-    title: "Gaming Laptop RTX 4070",
-    price: 1999,
-    originalPrice: 2499,
-    vendor: "TechZone",
-    image: "/assets/sample-image.webp",
-    badge: "Limited Stock",
-    rating: 4.9,
-    reviews: 2100,
-    shipping: "Free Shipping",
-    inStock: true,
-  },
-  {
-    id: 5,
-    title: "Wireless Earbuds Pro",
-    price: 199,
-    originalPrice: 249,
-    vendor: "AudioMax",
-    image: "/assets/sample-image.webp",
-    badge: "Hot Deal",
-    rating: 4.8,
-    reviews: 1890,
-    shipping: "Free Shipping",
-    inStock: true,
-  },
-];
 
 const getBadgeColor = (badge) => {
   switch (badge) {
@@ -92,6 +31,39 @@ const getBadgeColor = (badge) => {
 };
 
 const FeaturedListings = () => {
+  const { addToCart } = useCart();
+  const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
+  const { showSuccess } = useSnackbar();
+
+  const { data, isLoading, isError } = useApiQuery(
+    ["products-best-sale"],
+    async () => {
+      const res = await axiosInstance.get("/products-best-sale");
+      return res?.data || {};
+    },
+    {
+      staleTime: Infinity,
+      cacheTime: Infinity,
+    }
+  );
+
+  const featuredProducts = useMemo(() => {
+    const list = data?.data || data || [];
+    return Array.isArray(list) ? list : [];
+  }, [data]);
+
+  if (isLoading) {
+    return (
+      <div className="py-16 px-4 lg:px-16 bg-gradient-to-b from-gray-50 to-white flex items-center justify-center">
+        <DotsLoader size="md" />
+      </div>
+    );
+  }
+
+  if (isError || !featuredProducts.length) {
+    return null;
+  }
+
   return (
     <div className="py-16 px-4 lg:px-16 bg-gradient-to-b from-gray-50 to-white">
       <motion.div
@@ -137,74 +109,156 @@ const FeaturedListings = () => {
         }}
         className="featured-swiper"
       >
-        {featuredProducts.map((product, index) => (
-          <SwiperSlide key={product.id}>
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: index * 0.1 }}
-              whileHover={{ y: -8 }}
-              className="bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 border border-gray-100"
-            >
-              <div className="relative h-52 overflow-hidden">
-                <img
-                  src={product.image}
-                  alt={product.title}
-                  className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
-                />
-                
-                <span className={`absolute top-4 left-4 px-3 py-1 text-xs font-bold text-white rounded-full ${getBadgeColor(product.badge)}`}>
-                  {product.badge}
-                </span>
+        {featuredProducts.map((product, index) => {
+          const thumb = product.thumbnail || product.image;
+          const imageSrc = thumb
+            ? thumb.startsWith("http")
+              ? thumb
+              : `${imageURL}${thumb}`
+            : "/assets/sample-image.webp";
+          const badge = product.badge || product.category?.name || "";
+          const price = Number(product.price || 0);
+          const originalPrice = product.originalPrice || product.original_price;
+          const vendor = product.vendor || product.vendorName || product.category?.name || "";
+          const shipping = product.shipping || "";
+          const reviews = product.reviews || product.reviewsCount || 0;
+          const rating = product.rating || "";
+          // Prioritize slug since API endpoint uses slug
+          const productSlug = product.slug || product.id || product.title?.replace(/\s+/g, '-').toLowerCase();
+          const isWishlisted = isInWishlist(product.id || productSlug);
 
-                <button className="absolute top-4 right-4 p-2 bg-white/90 backdrop-blur-sm rounded-full hover:bg-white hover:scale-110 transition-all duration-300 group">
-                  <Heart className="w-5 h-5 text-gray-600 group-hover:text-red-500 group-hover:fill-red-500 transition-colors" />
-                </button>
+          const handleAddToCart = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            addToCart({
+              id: product.id || productSlug,
+              title: product.title || product.name,
+              price: price,
+              originalPrice: originalPrice,
+              image: imageSrc,
+              vendor: vendor,
+            });
+            showSuccess("Product added to cart!");
+          };
 
-                <div className="absolute bottom-4 left-4 flex items-center gap-1 bg-black/60 backdrop-blur-sm px-2 py-1 rounded-lg">
-                  <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-                  <span className="text-white text-sm font-medium">{product.rating}</span>
-                </div>
+          const handleWishlistToggle = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const productId = product.id || productSlug;
+            if (isWishlisted) {
+              removeFromWishlist(productId);
+              showSuccess("Product removed from wishlist");
+            } else {
+              addToWishlist({
+                id: productId,
+                title: product.title || product.name,
+                price: price,
+                originalPrice: originalPrice,
+                image: imageSrc,
+                vendor: vendor,
+              });
+              showSuccess("Product added to wishlist!");
+            }
+          };
+
+          return (
+          <SwiperSlide key={product.id || product.slug || index}>
+            <Link to={`/product/${productSlug}`}>
+              <motion.div
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: index * 0.1 }}
+                whileHover={{ y: -8 }}
+                className="bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 border border-gray-100"
+              >
+                <div className="relative h-52 overflow-hidden">
+                  <img
+                    src={imageSrc}
+                    alt={product.title || "Featured product"}
+                    className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
+                  />
+                  
+                  {badge ? (
+                    <span className={`absolute top-4 left-4 px-3 py-1 text-xs font-bold text-white rounded-full ${getBadgeColor(badge)}`}>
+                      {badge}
+                    </span>
+                  ) : null}
+
+                  <motion.button
+                    onClick={handleWishlistToggle}
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    className={`absolute top-4 right-4 p-2 rounded-full hover:scale-110 transition-all duration-300 ${
+                      isWishlisted ? "bg-red-500 text-white" : "bg-white/90 backdrop-blur-sm text-gray-600 hover:bg-white"
+                    }`}
+                  >
+                    <Heart className={`w-5 h-5 ${isWishlisted ? "fill-current" : ""} transition-colors`} />
+                  </motion.button>
+
+                {rating ? (
+                  <div className="absolute bottom-4 left-4 flex items-center gap-1 bg-black/60 backdrop-blur-sm px-2 py-1 rounded-lg">
+                    <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+                    <span className="text-white text-sm font-medium">{rating}</span>
+                  </div>
+                ) : null}
               </div>
 
               <div className="p-5">
                 <h3 className="font-bold text-gray-900 text-lg line-clamp-1 mb-2">
-                  {product.title}
+                  {product.title || product.name}
                 </h3>
 
-                <div className="flex items-center gap-2 text-gray-500 text-sm mb-3">
-                  <Store className="w-4 h-4" />
-                  <span>{product.vendor}</span>
-                  <BadgeCheck className="w-4 h-4 text-blue-500" />
-                </div>
+                {vendor ? (
+                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-3">
+                    <Store className="w-4 h-4" />
+                    <span>{vendor}</span>
+                    <BadgeCheck className="w-4 h-4 text-blue-500" />
+                  </div>
+                ) : null}
 
-                <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
-                  <Truck className="w-4 h-4 text-green-500" />
-                  <span>{product.shipping}</span>
-                  <span className="mx-1">•</span>
-                  <span className="text-xs">({product.reviews.toLocaleString()} reviews)</span>
-                </div>
+                {(shipping || reviews) ? (
+                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
+                    {shipping ? (
+                      <>
+                        <Truck className="w-4 h-4 text-green-500" />
+                        <span>{shipping}</span>
+                        <span className="mx-1">•</span>
+                      </>
+                    ) : null}
+                    {reviews ? (
+                      <span className="text-xs">({Number(reviews).toLocaleString()} reviews)</span>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                   <div>
-                    {product.originalPrice && (
+                    {originalPrice ? (
                       <p className="text-xs text-gray-400 line-through mb-1">
-                        ${product.originalPrice.toLocaleString()}
+                        ${Number(originalPrice).toLocaleString()}
                       </p>
-                    )}
+                    ) : null}
                     <p className="text-2xl font-bold bg-gradient-to-r from-[#1790d7] to-[#4db3e8] bg-clip-text text-transparent">
-                      ${product.price.toLocaleString()}
+                      ${price.toLocaleString()}
                     </p>
                   </div>
-                  <button className="px-5 py-2.5 bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white rounded-xl font-medium hover:shadow-lg hover:shadow-indigo-500/30 active:scale-95 transition-all duration-300">
-                    Shop Now
-                  </button>
+                  <motion.button
+                    onClick={handleAddToCart}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="px-5 py-2.5 bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white rounded-xl font-medium hover:shadow-lg hover:shadow-indigo-500/30 transition-all duration-300 flex items-center gap-2"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    <span>Add to Cart</span>
+                  </motion.button>
                 </div>
               </div>
             </motion.div>
+            </Link>
           </SwiperSlide>
-        ))}
+        );
+        })}
       </Swiper>
     </div>
   );

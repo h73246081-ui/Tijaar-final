@@ -11,7 +11,6 @@ import AppDownload from '../components/home/appdownload/AppDownload';
 import Newsletter from '../components/home/newsletter/Newsletter';
 import DealsSlider from '../components/home/deals/DealsSlider';
 import BrandsSlider from '../components/home/brands/BrandsSlider';
-import { subCategories } from '../data/Subcategories';
 
 // Animation variants
 const fadeInUp = {
@@ -138,7 +137,7 @@ const Home = () => {
         <AllCategory />
       </motion.div>
 
-      {/* Electronics Highlights */}
+      {/* Electronics Highlights - Only Electronics Products */}
       <motion.div
         variants={scaleIn}
         viewport={{ once: true, amount: 0.2 }}
@@ -147,11 +146,11 @@ const Home = () => {
       >
         <TopCategoryProducts
           categoryName="Electronics"
-          products={subCategories.Electronics.products}
+          categorySlug="electronics"
         />
       </motion.div>
 
-      {/* Fashion Highlights */}
+      {/* Fashion Highlights - Only Family Category Products */}
       <motion.div
         variants={slideInRight}
         viewport={{ once: true, amount: 0.2 }}
@@ -159,12 +158,12 @@ const Home = () => {
         initial="hidden"
       >
         <TopCategoryProducts
-          categoryName="Fashion"
-          products={subCategories.Family.products}
+          categoryName="Family"
+          categorySlug="family"
         />
       </motion.div>
 
-      {/* Home & Living Highlights */}
+      {/* Home & Living Highlights - Only Furniture/Home & Living Products */}
       <motion.div
         variants={fadeInUp}
         viewport={{ once: true, amount: 0.2 }}
@@ -173,7 +172,7 @@ const Home = () => {
       >
         <TopCategoryProducts
           categoryName="Home & Living"
-          products={subCategories.Furniture.products}
+          categorySlug="furniture"
         />
       </motion.div>
 

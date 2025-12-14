@@ -1,30 +1,21 @@
-import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useState, useMemo, useEffect } from "react";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { subCategories } from "../../data/Subcategories";
 import { useCart } from "../../context/CartContext";
 import { useWishlist } from "../../context/WishlistContext";
+import { useSnackbar } from "../../context/SnackbarContext";
+import useApiQuery from "../../hooks/useApiQuery";
+import { getCategory, getSubcategories } from "../../services/categoriesService";
+import { getProducts } from "../../services/productsService";
+import { imageURL } from "../../api/axiosInstance";
+import DotsLoader from "../common/DotsLoader";
 import {
-  Car,
-  Building2,
-  Smartphone,
-  Wrench,
-  HandHelping,
-  Tent,
-  Dumbbell,
-  PawPrint,
-  Users,
-  Gift,
-  Sofa,
-  Briefcase,
-  GraduationCap,
   MoreHorizontal,
   ChevronRight,
   Home,
   SlidersHorizontal,
   X,
   Store,
-  Clock,
   Heart,
   Grid3X3,
   List,
@@ -32,57 +23,26 @@ import {
   Search,
   Star,
   BadgeCheck,
-  Calendar,
   Tag,
   Truck,
   Shield,
   Sparkles,
   TrendingUp,
-  Eye,
   ShoppingCart,
   Share2,
 } from "lucide-react";
 
-const categoryIcons = {
-  Automotive: Car,
-  Property: Building2,
-  Electronics: Smartphone,
-  Contracting: Wrench,
-  Services: HandHelping,
-  Camping: Tent,
-  Sports: Dumbbell,
-  Animals: PawPrint,
-  Family: Users,
-  Gifts: Gift,
-  Furniture: Sofa,
-  Jobs: Briefcase,
-  Education: GraduationCap,
-  Other: MoreHorizontal,
-};
-
-const categoryColors = {
-  Automotive: "from-blue-500 to-cyan-500",
-  Property: "from-amber-500 to-orange-500",
-  Electronics: "from-purple-500 to-pink-500",
-  Contracting: "from-slate-500 to-gray-600",
-  Services: "from-teal-500 to-green-500",
-  Camping: "from-emerald-500 to-lime-500",
-  Sports: "from-red-500 to-rose-500",
-  Animals: "from-yellow-500 to-amber-500",
-  Family: "from-pink-500 to-rose-400",
-  Gifts: "from-violet-500 to-purple-500",
-  Furniture: "from-orange-500 to-red-500",
-  Jobs: "from-indigo-500 to-blue-500",
-  Education: "from-cyan-500 to-blue-500",
-  Other: "from-gray-500 to-slate-500",
-};
-
 const conditions = ["All", "New", "Refurbished", "Pre-owned"];
 const sortOptions = ["Newest First", "Price: Low to High", "Price: High to Low", "Best Rated", "Most Popular", "Most Reviews"];
 const dateRanges = ["Any Time", "Last 24 Hours", "Last 7 Days", "Last 30 Days", "Last 3 Months", "Last 6 Months", "Last Year"];
-const deliveryOptions = ["All", "Free Shipping", "Express Delivery", "Standard Delivery"];
 const stockStatus = ["All", "In Stock", "Low Stock", "Out of Stock"];
-const ratings = ["All", "4+ Stars", "4.5+ Stars", "5 Stars"];
+const ratings = ["All", 5, 4, 3, 2, 1];
+const renderStars = (count) => {
+  if (count === "All") return "All";
+  const filled = "★".repeat(count);
+  const empty = "☆".repeat(5 - count);
+  return `${filled}${empty}`;
+};
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -104,27 +64,177 @@ const itemVariants = {
 };
 
 const SubCategory = () => {
-  const { name } = useParams();
-  const category = subCategories[name];
-  const Icon = categoryIcons[name] || MoreHorizontal;
-
+  const { name, subName } = useParams(); // category slug and optional subcategory slug (from route /category/:name/:subName)
+  const subcategoryParam = subName; // Use subName from route params
+  const navigate = useNavigate();
   const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState("grid");
-  const [selectedSubcategory, setSelectedSubcategory] = useState("all");
+  const [selectedSubcategory, setSelectedSubcategory] = useState(subcategoryParam || "all");
   const [priceRange, setPriceRange] = useState({ min: "", max: "" });
   const [selectedCondition, setSelectedCondition] = useState("All");
   const [sortBy, setSortBy] = useState("Newest First");
   const [dateRange, setDateRange] = useState("Any Time");
-  const [delivery, setDelivery] = useState("All");
   const [stockFilter, setStockFilter] = useState("All");
-  const [ratingFilter, setRatingFilter] = useState("All");
+  const [selectedRating, setSelectedRating] = useState("All");
   const [verifiedVendors, setVerifiedVendors] = useState(false);
   const [freeShipping, setFreeShipping] = useState(false);
   const [onSale, setOnSale] = useState(false);
   const [dateRangeStart, setDateRangeStart] = useState("");
   const [dateRangeEnd, setDateRangeEnd] = useState("");
 
-  if (!category)
+  // Update selectedSubcategory when URL param changes
+  useEffect(() => {
+    if (subcategoryParam) {
+      setSelectedSubcategory(subcategoryParam);
+    } else {
+      setSelectedSubcategory("all");
+    }
+  }, [subcategoryParam]);
+
+  // Fetch category data
+  const { data: categoryData, isLoading: categoryLoading, isError: categoryError } = useApiQuery(
+    ["category", name],
+    () => getCategory(name),
+    {
+      staleTime: Infinity,
+      cacheTime: Infinity,
+      enabled: !!name,
+    }
+  );
+
+  // Fetch subcategories
+  const { data: subcategoriesData, isLoading: subcategoriesLoading } = useApiQuery(
+    ["subcategories", name],
+    () => getSubcategories(name),
+    {
+      staleTime: Infinity,
+      cacheTime: Infinity,
+      enabled: !!name,
+    }
+  );
+
+  // Extract category info
+  const category = useMemo(() => {
+    if (!categoryData) return null;
+    const data = categoryData?.data || categoryData;
+    return data;
+  }, [categoryData]);
+
+  // Extract subcategories
+  const subcategories = useMemo(() => {
+    if (!subcategoriesData) return [];
+    const data = subcategoriesData?.data || subcategoriesData;
+    return Array.isArray(data) ? data : (data?.subcategories || data?.items || []);
+  }, [subcategoriesData]);
+
+  // Find selected subcategory details
+  const selectedSubcategoryData = useMemo(() => {
+    if (selectedSubcategory === "all") return null;
+    return subcategories.find(
+      (sub) => {
+        const subSlug = sub.slug || sub.id || sub.name?.toLowerCase().replace(/\s+/g, "-");
+        return subSlug === selectedSubcategory || sub.id === selectedSubcategory || sub.name === selectedSubcategory;
+      }
+    );
+  }, [subcategories, selectedSubcategory]);
+
+  // Get subcategory slug for API call
+  const subcategorySlug = useMemo(() => {
+    if (selectedSubcategory === "all") return null;
+    if (selectedSubcategoryData) {
+      return selectedSubcategoryData.slug || selectedSubcategoryData.id || selectedSubcategory;
+    }
+    // Fallback to selectedSubcategory if subcategoryData not found yet
+    return selectedSubcategory;
+  }, [selectedSubcategory, selectedSubcategoryData]);
+
+  // Fetch products from API based on category and subcategory
+  const { data: productsResponse, isLoading: productsLoading } = useApiQuery(
+    ["subcategory-products", name, subcategorySlug],
+    () => {
+      const params = {
+        category: name,
+      };
+      
+      // If a specific subcategory is selected, add subcategory filter
+      if (subcategorySlug && selectedSubcategory !== "all") {
+        params.subcategory = subcategorySlug;
+      }
+      
+      return getProducts(params);
+    },
+    {
+      staleTime: Infinity,
+      cacheTime: Infinity,
+      enabled: !!name && !!category,
+    }
+  );
+
+  // Extract products from API response and filter by subcategory
+  const products = useMemo(() => {
+    if (!productsResponse) return [];
+    const data = productsResponse?.data?.data || productsResponse?.data || productsResponse;
+    const allProducts = Array.isArray(data) ? data : [];
+    
+    // If "all" is selected, return all category products
+    if (selectedSubcategory === "all") {
+      return allProducts;
+    }
+    
+    // Strict filtering: only show products from the selected subcategory
+    if (subcategorySlug && selectedSubcategoryData) {
+      const subSlug = selectedSubcategoryData.slug || selectedSubcategoryData.id;
+      const subId = selectedSubcategoryData.id;
+      const subName = selectedSubcategoryData.name?.toLowerCase().trim();
+      
+      return allProducts.filter((product) => {
+        // Try multiple ways to match subcategory
+        const productSubSlug = product.subcategory?.slug || 
+                               product.subcategory_slug || 
+                               (product.subcategory?.name ? product.subcategory.name.toLowerCase().replace(/\s+/g, "-") : null);
+        const productSubId = product.subcategory?.id || product.subcategory_id;
+        const productSubName = product.subcategory?.name?.toLowerCase().trim();
+        
+        // Match by slug, ID, or name (strict matching)
+        const matchesSlug = productSubSlug && (productSubSlug === subSlug || productSubSlug === selectedSubcategory);
+        const matchesId = productSubId && productSubId === subId;
+        const matchesName = productSubName && productSubName === subName;
+        
+        return matchesSlug || matchesId || matchesName;
+      });
+    }
+    
+    // Fallback: if we have selectedSubcategory but no subcategoryData, filter by slug
+    if (selectedSubcategory && selectedSubcategory !== "all") {
+      return allProducts.filter((product) => {
+        const productSubSlug = product.subcategory?.slug || 
+                               product.subcategory_slug || 
+                               (product.subcategory?.name ? product.subcategory.name.toLowerCase().replace(/\s+/g, "-") : null);
+        return productSubSlug && productSubSlug === selectedSubcategory;
+      });
+    }
+    
+    // If no subcategory selected, return empty (shouldn't happen, but safety check)
+    return [];
+  }, [productsResponse, selectedSubcategory, subcategorySlug, selectedSubcategoryData]);
+
+  // Category image and color
+  const categoryImage = category?.image || category?.image_url || category?.icon || category?.icon_url;
+  const categoryImageSrc = categoryImage ? (categoryImage.startsWith("http") ? categoryImage : `${imageURL}${categoryImage}`) : null;
+  const categoryColor = category?.color || category?.color_class || "from-[#1790d7] to-[#4db3e8]";
+  const categoryName = category?.name || category?.title || name;
+
+  const isLoading = categoryLoading || subcategoriesLoading || productsLoading;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <DotsLoader size="lg" />
+      </div>
+    );
+  }
+
+  if (categoryError || !category) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <motion.div
@@ -139,14 +249,14 @@ const SubCategory = () => {
         </motion.div>
       </div>
     );
+  }
 
   const clearFilters = () => {
     setPriceRange({ min: "", max: "" });
     setSelectedCondition("All");
     setDateRange("Any Time");
-    setDelivery("All");
     setStockFilter("All");
-    setRatingFilter("All");
+    setSelectedRating("All");
     setVerifiedVendors(false);
     setFreeShipping(false);
     setOnSale(false);
@@ -172,7 +282,7 @@ const SubCategory = () => {
               Categories
             </Link>
             <ChevronRight className="w-4 h-4" />
-            <span className="text-gray-900 font-medium">{name}</span>
+            <span className="text-gray-900 font-medium">{categoryName}</span>
           </div>
         </div>
       </motion.div>
@@ -181,7 +291,7 @@ const SubCategory = () => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.1 }}
-        className={`bg-gradient-to-r ${categoryColors[name]} py-8 lg:py-12`}
+        className={`bg-gradient-to-r ${categoryColor} py-8 lg:py-12`}
       >
         <div className="max-w-7xl mx-auto px-4 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -192,12 +302,16 @@ const SubCategory = () => {
               className="flex items-center gap-4"
             >
               <div className="w-16 h-16 lg:w-20 lg:h-20 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center">
-                <Icon className="w-8 h-8 lg:w-10 lg:h-10 text-white" />
+                {categoryImageSrc ? (
+                  <img src={categoryImageSrc} alt={categoryName} className="w-8 h-8 lg:w-10 lg:h-10" />
+                ) : (
+                  <MoreHorizontal className="w-8 h-8 lg:w-10 lg:h-10 text-white" />
+                )}
               </div>
               <div>
-                <h1 className="text-2xl lg:text-3xl font-bold text-white">{name}</h1>
+                <h1 className="text-2xl lg:text-3xl font-bold text-white">{categoryName}</h1>
                 <p className="text-white/80 mt-1">
-                  {category.items.length} subcategories • {category.products.length * 200}+ ads
+                  {subcategories.length} subcategories • {(category.products_count || products.length * 200)}+ ads
                 </p>
               </div>
             </motion.div>
@@ -212,7 +326,7 @@ const SubCategory = () => {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="text"
-                  placeholder={`Search in ${name}...`}
+                  placeholder={`Search in ${categoryName}...`}
                   className="w-full pl-10 pr-4 py-2.5 bg-white/90 backdrop-blur-sm rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
                 />
               </div>
@@ -238,41 +352,49 @@ const SubCategory = () => {
             </Link>
           </div>
           <div className="flex flex-wrap gap-2">
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setSelectedSubcategory("all")}
-              className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                selectedSubcategory === "all"
-                  ? "bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white shadow-lg shadow-indigo-500/25"
-                  : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200"
-              }`}
-            >
-              All {name}
-            </motion.button>
-        {category.items.map((sub, index) => (
-              <motion.div
-            key={index}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: index * 0.03 }}
-              >
-                <Link to={`/category/${name}/${sub}`}>
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => setSelectedSubcategory(sub)}
+                    onClick={() => {
+                      setSelectedSubcategory("all");
+                      navigate(`/category/${name}`);
+                    }}
                     className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                      selectedSubcategory === sub
+                      selectedSubcategory === "all"
                         ? "bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white shadow-lg shadow-indigo-500/25"
                         : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200"
                     }`}
                   >
-                    {sub}
+                    All {categoryName}
                   </motion.button>
-                </Link>
+            {subcategories.map((sub, index) => {
+              const subName = sub.name || sub.title || sub;
+              const subSlug = sub.slug || sub.id || subName.toLowerCase().replace(/\s+/g, "-");
+              return (
+              <motion.div
+                  key={sub.id || sub.slug || index}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: index * 0.03 }}
+              >
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      setSelectedSubcategory(subSlug);
+                      navigate(`/category/${name}/${subSlug}`);
+                    }}
+                    className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                      selectedSubcategory === subSlug
+                        ? "bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white shadow-lg shadow-indigo-500/25"
+                        : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200"
+                    }`}
+                  >
+                    {subName}
+                  </motion.button>
               </motion.div>
-            ))}
+              );
+            })}
           </div>
         </motion.div>
 
@@ -337,22 +459,6 @@ const SubCategory = () => {
 
                 <div>
                   <label className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
-                    <Truck className="w-4 h-4" />
-                    Shipping Option
-                  </label>
-                  <select
-                    value={delivery}
-                    onChange={(e) => setDelivery(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1790d7]/20 focus:border-[#1790d7] bg-white"
-                  >
-                    {deliveryOptions.map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
                     <TrendingUp className="w-4 h-4" />
                     Stock Status
                   </label>
@@ -372,15 +478,25 @@ const SubCategory = () => {
                     <Star className="w-4 h-4" />
                     Rating
                   </label>
-                  <select
-                    value={ratingFilter}
-                    onChange={(e) => setRatingFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1790d7]/20 focus:border-[#1790d7] bg-white"
-                  >
-                    {ratings.map((rating) => (
-                      <option key={rating} value={rating}>{rating}</option>
-                    ))}
-                  </select>
+                  <div className="space-y-2">
+                    {ratings.map((rating) => {
+                      const value = rating === "All" ? "All" : rating;
+                      const checked = selectedRating === value;
+                      return (
+                        <label key={rating} className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedRating(checked ? "All" : value)
+                            }
+                            className="w-4 h-4 text-[#1790d7] rounded focus:ring-[#1790d7]"
+                          />
+                          <span className="text-sm text-gray-700">{renderStars(rating)}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div>
@@ -450,7 +566,7 @@ const SubCategory = () => {
               className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6"
             >
               <p className="text-gray-600 text-sm">
-                Showing <span className="font-semibold text-gray-900">{category.products.length * 10}</span> results
+                Showing <span className="font-semibold text-gray-900">{products.length * 10}</span> results
                 {selectedSubcategory !== "all" && (
                   <span> in <span className="text-[#1790d7] font-medium">{selectedSubcategory}</span></span>
                 )}
@@ -504,9 +620,9 @@ const SubCategory = () => {
                 animate="visible"
                 className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
               >
-                {[...category.products, ...category.products].map((product, index) => (
-                  <motion.div key={index} variants={itemVariants}>
-                    <ProductCard product={product} categoryColor={categoryColors[name]} index={index} />
+                {products.map((product, index) => (
+                  <motion.div key={product.id || index} variants={itemVariants}>
+                    <ProductCard product={product} categoryColor={categoryColor} index={index} />
                   </motion.div>
                 ))}
               </motion.div>
@@ -517,9 +633,9 @@ const SubCategory = () => {
                 animate="visible"
                 className="space-y-4"
               >
-                {[...category.products, ...category.products].map((product, index) => (
-                  <motion.div key={index} variants={itemVariants}>
-                    <ProductListCard product={product} categoryColor={categoryColors[name]} />
+                {products.map((product, index) => (
+                  <motion.div key={product.id || index} variants={itemVariants}>
+                    <ProductListCard product={product} categoryColor={categoryColor} />
                   </motion.div>
                 ))}
               </motion.div>
@@ -609,21 +725,6 @@ const SubCategory = () => {
                       ))}
                     </div>
                   </div>
-{/* aa
- */}
-                  <div>
-                    <label className="text-sm font-medium text-gray-700 mb-2 block">Shipping Option</label>
-                    <select
-                      value={delivery}
-                      onChange={(e) => setDelivery(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1790d7]/20 focus:border-[#1790d7] bg-white"
-                    >
-                      {deliveryOptions.map((opt) => (
-                        <option key={opt} value={opt}>{opt}</option>
-                      ))}
-                    </select>
-                  </div>
-
                   <div>
                     <label className="text-sm font-medium text-gray-700 mb-2 block">Stock Status</label>
                     <select
@@ -639,15 +740,25 @@ const SubCategory = () => {
 
                   <div>
                     <label className="text-sm font-medium text-gray-700 mb-2 block">Rating</label>
-                    <select
-                      value={ratingFilter}
-                      onChange={(e) => setRatingFilter(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1790d7]/20 focus:border-[#1790d7] bg-white"
-                    >
-                      {ratings.map((rating) => (
-                        <option key={rating} value={rating}>{rating}</option>
-                      ))}
-                    </select>
+                    <div className="space-y-2">
+                      {ratings.map((rating) => {
+                        const value = rating === "All" ? "All" : rating;
+                        const checked = selectedRating === value;
+                        return (
+                          <label key={rating} className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setSelectedRating(checked ? "All" : value)
+                              }
+                              className="w-4 h-4 text-[#1790d7] rounded focus:ring-[#1790d7]"
+                            />
+                            <span className="text-sm text-gray-700">{renderStars(rating)}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div>
@@ -710,48 +821,56 @@ const SubCategory = () => {
 const ProductCard = ({ product, categoryColor, index }) => {
   const { addToCart } = useCart();
   const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
+  const { showSuccess } = useSnackbar();
   const isWishlisted = isInWishlist(product.id);
+
+  const productImage = product.image || product.image_url || product.thumbnail;
+  const imageSrc = productImage ? (productImage.startsWith("http") ? productImage : `${imageURL}${productImage}`) : "/assets/sample-image.webp";
 
   const handleAddToCart = (e) => {
     e.preventDefault();
     e.stopPropagation();
     addToCart({
       id: product.id || product.title.replace(/\s+/g, '-').toLowerCase(),
-      title: product.title,
+      title: product.title || product.name,
       price: product.price,
       originalPrice: product.originalPrice,
-      image: product.image,
-      vendor: product.vendor || "TechStore Pro",
+      image: imageSrc,
+      vendor: product.vendor || product.vendorName || "TechStore Pro",
     });
+    showSuccess("Product added to cart!");
   };
 
   const handleWishlistToggle = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    const productId = product.id || product.title.replace(/\s+/g, '-').toLowerCase();
     if (isWishlisted) {
-      removeFromWishlist(product.id || product.title.replace(/\s+/g, '-').toLowerCase());
+      removeFromWishlist(productId);
+      showSuccess("Product removed from wishlist");
     } else {
       addToWishlist({
-        id: product.id || product.title.replace(/\s+/g, '-').toLowerCase(),
-        title: product.title,
+        id: productId,
+        title: product.title || product.name,
         price: product.price,
         originalPrice: product.originalPrice,
-        image: product.image,
-        vendor: product.vendor || "TechStore Pro",
+        image: imageSrc,
+        vendor: product.vendor || product.vendorName || "TechStore Pro",
       });
+      showSuccess("Product added to wishlist!");
     }
   };
 
   return (
-    <Link to={`/product/${product.id || product.title.replace(/\s+/g, '-').toLowerCase()}`}>
+    <Link to={`/product/${product.slug || product.id || product.title?.replace(/\s+/g, '-').toLowerCase()}`}>
       <motion.div
         whileHover={{ y: -5 }}
         className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl border border-gray-100 transition-all duration-300 group cursor-pointer"
       >
         <div className="relative">
           <img
-            src={product.image}
-            alt={product.title}
+            src={imageSrc}
+            alt={product.title || product.name}
             className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
           />
           <div className="absolute top-3 right-3 flex flex-col gap-2">
@@ -782,42 +901,48 @@ const ProductCard = ({ product, categoryColor, index }) => {
           <div className="absolute bottom-3 left-3 flex items-center gap-2">
             <span className="flex items-center gap-1 bg-black/60 backdrop-blur-sm text-white px-2 py-1 rounded-lg text-xs">
               <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-              4.8 ({120 + index * 15})
+              {product.rating || "4.8"} ({product.reviews || product.reviewsCount || (120 + index * 15)})
             </span>
+            {product.shipping === "Free Shipping" && (
             <span className="flex items-center gap-1 bg-green-600/80 backdrop-blur-sm text-white px-2 py-1 rounded-lg text-xs">
               <Truck className="w-3 h-3" />
               Free Ship
             </span>
+            )}
           </div>
         </div>
 
         <div className="p-4">
           <div className="flex items-start justify-between gap-2 mb-2">
             <h3 className="font-semibold text-gray-900 line-clamp-1 group-hover:text-[#1790d7] transition-colors">
-              {product.title}
+              {product.title || product.name}
             </h3>
             <div className="flex items-center gap-1 text-amber-500 shrink-0">
               <Star className="w-4 h-4 fill-current" />
-              <span className="text-xs font-medium">4.8</span>
+              <span className="text-xs font-medium">{product.rating || "4.8"}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 text-gray-500 text-sm mb-3">
             <Store className="w-4 h-4" />
-            <span>TechStore Pro</span>
-            <BadgeCheck className="w-4 h-4 text-blue-600" />
+            <span>{product.vendor || product.vendorName || "TechStore Pro"}</span>
+            {product.verified && <BadgeCheck className="w-4 h-4 text-blue-600" />}
             <span className="text-xs text-gray-400">•</span>
+            {product.shipping === "Free Shipping" && (
+              <>
             <Truck className="w-3.5 h-3.5 text-green-500" />
             <span className="text-xs text-green-600">Free Shipping</span>
+              </>
+            )}
           </div>
 
           <p className="text-gray-500 text-sm line-clamp-2 mb-4">
-            {product.description}
+            {product.description || product.shortDescription}
           </p>
 
           <div className="flex items-center justify-between pt-3 border-t border-gray-100">
             <div>
-              <span className="text-xl font-bold text-[#1790d7]">${product.price}</span>
+              <span className="text-xl font-bold text-[#1790d7]">${product.price || product.price_formatted || "0.00"}</span>
               {product.originalPrice && (
                 <span className="text-xs text-gray-400 ml-2 line-through">${product.originalPrice}</span>
               )}
@@ -841,48 +966,56 @@ const ProductCard = ({ product, categoryColor, index }) => {
 const ProductListCard = ({ product, categoryColor }) => {
   const { addToCart } = useCart();
   const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
+  const { showSuccess } = useSnackbar();
   const isWishlisted = isInWishlist(product.id);
+
+  const productImage = product.image || product.image_url || product.thumbnail;
+  const imageSrc = productImage ? (productImage.startsWith("http") ? productImage : `${imageURL}${productImage}`) : "/assets/sample-image.webp";
 
   const handleAddToCart = (e) => {
     e.preventDefault();
     e.stopPropagation();
     addToCart({
       id: product.id || product.title.replace(/\s+/g, '-').toLowerCase(),
-      title: product.title,
+      title: product.title || product.name,
       price: product.price,
       originalPrice: product.originalPrice,
-      image: product.image,
-      vendor: product.vendor || "TechStore Pro",
+      image: imageSrc,
+      vendor: product.vendor || product.vendorName || "TechStore Pro",
     });
+    showSuccess("Product added to cart!");
   };
 
   const handleWishlistToggle = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    const productId = product.id || product.title.replace(/\s+/g, '-').toLowerCase();
     if (isWishlisted) {
-      removeFromWishlist(product.id || product.title.replace(/\s+/g, '-').toLowerCase());
+      removeFromWishlist(productId);
+      showSuccess("Product removed from wishlist");
     } else {
       addToWishlist({
-        id: product.id || product.title.replace(/\s+/g, '-').toLowerCase(),
-        title: product.title,
+        id: productId,
+        title: product.title || product.name,
         price: product.price,
         originalPrice: product.originalPrice,
-        image: product.image,
-        vendor: product.vendor || "TechStore Pro",
+        image: imageSrc,
+        vendor: product.vendor || product.vendorName || "TechStore Pro",
       });
+      showSuccess("Product added to wishlist!");
     }
   };
 
   return (
-    <Link to={`/product/${product.id || product.title.replace(/\s+/g, '-').toLowerCase()}`}>
+    <Link to={`/product/${product.slug || product.id || product.title?.replace(/\s+/g, '-').toLowerCase()}`}>
       <motion.div
         whileHover={{ x: 5 }}
         className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg border border-gray-100 transition-all duration-300 flex gap-4 p-4 cursor-pointer"
       >
         <div className="relative w-40 h-32 shrink-0">
           <img
-            src={product.image}
-            alt={product.title}
+            src={imageSrc}
+            alt={product.title || product.name}
             className="w-full h-full object-cover rounded-xl"
           />
           {product.tags?.[0] && (
@@ -895,7 +1028,7 @@ const ProductListCard = ({ product, categoryColor }) => {
         <div className="flex-1 flex flex-col justify-between">
           <div>
             <div className="flex items-start justify-between gap-2 mb-1">
-              <h3 className="font-semibold text-gray-900 line-clamp-1 hover:text-[#1790d7] transition-colors">{product.title}</h3>
+              <h3 className="font-semibold text-gray-900 line-clamp-1 hover:text-[#1790d7] transition-colors">{product.title || product.name}</h3>
               <motion.button
                 onClick={handleWishlistToggle}
                 whileHover={{ scale: 1.1 }}
@@ -911,22 +1044,24 @@ const ProductListCard = ({ product, categoryColor }) => {
             <div className="flex items-center gap-3 text-sm text-gray-500 mb-2">
               <span className="flex items-center gap-1">
                 <Store className="w-3.5 h-3.5" />
-                TechStore Pro
+                {product.vendor || product.vendorName || "TechStore Pro"}
               </span>
-              <BadgeCheck className="w-3.5 h-3.5 text-blue-600" />
+              {product.verified && <BadgeCheck className="w-3.5 h-3.5 text-blue-600" />}
               <span className="text-xs text-gray-400">•</span>
+              {product.shipping === "Free Shipping" && (
               <span className="flex items-center gap-1 text-green-600">
                 <Truck className="w-3.5 h-3.5" />
                 Free Shipping
               </span>
+              )}
             </div>
 
-            <p className="text-gray-500 text-sm line-clamp-1">{product.description}</p>
+            <p className="text-gray-500 text-sm line-clamp-1">{product.description || product.shortDescription}</p>
           </div>
 
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-xl font-bold text-[#1790d7]">${product.price}</span>
+              <span className="text-xl font-bold text-[#1790d7]">${product.price || product.price_formatted || "0.00"}</span>
               {product.originalPrice && (
                 <span className="text-xs text-gray-400 ml-2 line-through">${product.originalPrice}</span>
               )}

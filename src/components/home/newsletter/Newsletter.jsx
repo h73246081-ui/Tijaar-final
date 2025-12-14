@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { Mail, Send, CheckCircle, Gift, Bell, Tag } from "lucide-react";
+import useApiMutation from "../../../hooks/useApiMutation";
+import axiosInstance from "../../../api/axiosInstance";
+import { useSnackbar } from "../../../context/SnackbarContext";
 
 const benefits = [
   { icon: Tag, text: "Exclusive Deals" },
@@ -11,16 +14,28 @@ const benefits = [
 const Newsletter = () => {
   const [email, setEmail] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const { showSuccess } = useSnackbar();
+
+  const { mutateAsync: subscribe, isLoading } = useApiMutation(
+    async (payload) => {
+      return axiosInstance.post("/newsletter", payload);
+    },
+    {
+      onSuccess: () => {
+        showSuccess?.("Subscribed successfully");
+        setIsSubmitted(true);
+        setTimeout(() => {
+          setIsSubmitted(false);
+          setEmail("");
+        }, 3000);
+      }
+    }
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (email) {
-      setIsSubmitted(true);
-      setTimeout(() => {
-        setIsSubmitted(false);
-        setEmail("");
-      }, 3000);
-    }
+    if (!email) return;
+    subscribe({ email });
   };
 
   return (
@@ -105,14 +120,14 @@ const Newsletter = () => {
               
               <motion.button
                 type="submit"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                disabled={isSubmitted}
+                whileHover={{ scale: isSubmitted || isLoading ? 1 : 1.02 }}
+                whileTap={{ scale: isSubmitted || isLoading ? 1 : 0.98 }}
+                disabled={isSubmitted || isLoading}
                 className={`px-8 py-4 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all duration-300 ${
                   isSubmitted 
                     ? "bg-green-500 text-white" 
                     : "bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white hover:shadow-lg hover:shadow-indigo-500/30"
-                }`}
+                } ${isLoading ? "opacity-70 cursor-not-allowed" : ""}`}
               >
                 {isSubmitted ? (
                   <>
@@ -121,8 +136,8 @@ const Newsletter = () => {
                   </>
                 ) : (
                   <>
-                    Subscribe
-                    <Send className="w-5 h-5" />
+                    {isLoading ? "Submitting..." : "Subscribe"}
+                    {!isLoading && <Send className="w-5 h-5" />}
                   </>
                 )}
               </motion.button>

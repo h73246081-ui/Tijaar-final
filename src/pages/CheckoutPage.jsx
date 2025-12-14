@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -15,38 +15,139 @@ import {
 } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
+import useApiMutation from "../hooks/useApiMutation";
+import { checkout } from "../services/ordersService";
+import { useSnackbar } from "../context/SnackbarContext";
+
+// Helper to split name into first and last name
+const splitName = (name) => {
+  if (!name) return { firstName: "", lastName: "" };
+  const parts = name.trim().split(" ");
+  if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+  return {
+    firstName: parts[0],
+    lastName: parts.slice(1).join(" "),
+  };
+};
 
 const CheckoutPage = () => {
   const { cartItems, updateQuantity, removeFromCart, getCartTotal, clearCart } = useCart();
   const { user } = useAuth();
+  const { showError } = useSnackbar();
   const navigate = useNavigate();
 
+  // Initialize shipping info with user data
+  const { firstName: userFirstName, lastName: userLastName } = splitName(user?.name || "");
+
   const [shippingInfo, setShippingInfo] = useState({
-    fullName: user?.name || "",
+    firstName: userFirstName || user?.firstName || "",
+    lastName: userLastName || user?.lastName || "",
     email: user?.email || "",
     phone: user?.phone || "",
-    address: "",
+    address: user?.address || "",
     city: "",
-    zipCode: "",
+    zipcode: "",
     country: "UAE",
   });
 
   const [paymentMethod, setPaymentMethod] = useState("card");
   const [orderPlaced, setOrderPlaced] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const subtotal = getCartTotal();
   const shipping = 10; // Fixed shipping cost
   const tax = subtotal * 0.05; // 5% tax
   const total = subtotal + shipping + tax;
 
-  const handleSubmit = (e) => {
+  // Update shipping info when user data changes
+  useEffect(() => {
+    if (user) {
+      const { firstName, lastName } = splitName(user.name || "");
+      setShippingInfo((prev) => ({
+        ...prev,
+        firstName: firstName || user.firstName || prev.firstName,
+        lastName: lastName || user.lastName || prev.lastName,
+        email: user.email || prev.email,
+        phone: user.phone || prev.phone,
+        address: user.address || prev.address,
+      }));
+    }
+  }, [user]);
+
+  // Checkout mutation
+  const checkoutMutation = useApiMutation(
+    (data) => checkout(data),
+    {
+      successMessage: "Order placed successfully!",
+      onSuccess: (response) => {
+        setOrderPlaced(true);
+        clearCart();
+        // Navigate after showing success message
+        setTimeout(() => {
+          navigate("/customer/dashboard?tab=orders");
+        }, 2000);
+      },
+      onError: (error) => {
+        setIsSubmitting(false);
+        // Error is already shown by useApiMutation via snackbar
+      },
+    }
+  );
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Simulate order placement
-    setOrderPlaced(true);
-    setTimeout(() => {
-      clearCart();
-      navigate("/customer/dashboard?tab=orders");
-    }, 2000);
+    
+    if (isSubmitting || checkoutMutation.isPending) return;
+    
+    // Validate required fields
+    if (
+      !shippingInfo.firstName ||
+      !shippingInfo.lastName ||
+      !shippingInfo.email ||
+      !shippingInfo.phone ||
+      !shippingInfo.address ||
+      !shippingInfo.city ||
+      !shippingInfo.zipcode
+    ) {
+      showError("Please fill in all required fields");
+      return;
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(shippingInfo.email)) {
+      showError("Please enter a valid email address");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    // Prepare checkout data according to API requirements
+    const checkoutData = {
+      first_name: shippingInfo.firstName,
+      last_name: shippingInfo.lastName,
+      email: shippingInfo.email,
+      phone: shippingInfo.phone,
+      address: shippingInfo.address,
+      city: shippingInfo.city,
+      zipcode: shippingInfo.zipcode,
+      country: shippingInfo.country,
+      payment_method: paymentMethod,
+      total_bill: total,
+      order_items: cartItems.map((item) => ({
+        product_id: item.id,
+        quantity: item.quantity,
+        price: item.price,
+        variants: item.variants || {},
+      })),
+    };
+
+    try {
+      await checkoutMutation.mutateAsync(checkoutData);
+    } catch (error) {
+      // Error handling is done by useApiMutation
+      setIsSubmitting(false);
+    }
   };
 
   if (orderPlaced) {
@@ -123,17 +224,27 @@ const CheckoutPage = () => {
               <form className="space-y-4">
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">First Name *</label>
                     <input
                       type="text"
-                      value={shippingInfo.fullName}
-                      onChange={(e) => setShippingInfo({ ...shippingInfo, fullName: e.target.value })}
+                      value={shippingInfo.firstName}
+                      onChange={(e) => setShippingInfo({ ...shippingInfo, firstName: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1790d7]/20"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Last Name *</label>
+                    <input
+                      type="text"
+                      value={shippingInfo.lastName}
+                      onChange={(e) => setShippingInfo({ ...shippingInfo, lastName: e.target.value })}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1790d7]/20"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Email *</label>
                     <input
                       type="email"
                       value={shippingInfo.email}
@@ -144,7 +255,7 @@ const CheckoutPage = () => {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Phone</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Phone *</label>
                   <input
                     type="tel"
                     value={shippingInfo.phone}
@@ -154,7 +265,7 @@ const CheckoutPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Address *</label>
                   <input
                     type="text"
                     value={shippingInfo.address}
@@ -165,7 +276,7 @@ const CheckoutPage = () => {
                 </div>
                 <div className="grid md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
                     <input
                       type="text"
                       value={shippingInfo.city}
@@ -175,11 +286,11 @@ const CheckoutPage = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Zip Code</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Zip Code *</label>
                     <input
                       type="text"
-                      value={shippingInfo.zipCode}
-                      onChange={(e) => setShippingInfo({ ...shippingInfo, zipCode: e.target.value })}
+                      value={shippingInfo.zipcode}
+                      onChange={(e) => setShippingInfo({ ...shippingInfo, zipcode: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1790d7]/20"
                       required
                     />
@@ -285,10 +396,20 @@ const CheckoutPage = () => {
 
               <button
                 onClick={handleSubmit}
-                className="w-full mt-6 py-4 bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                disabled={isSubmitting || checkoutMutation.isPending}
+                className="w-full mt-6 py-4 bg-gradient-to-r from-[#1790d7] to-[#4db3e8] text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Lock className="w-5 h-5" />
-                Place Order
+                {isSubmitting || checkoutMutation.isPending ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-5 h-5" />
+                    Place Order
+                  </>
+                )}
               </button>
 
               <p className="text-xs text-gray-500 text-center mt-4">

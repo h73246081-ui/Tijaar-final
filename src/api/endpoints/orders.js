@@ -3,6 +3,7 @@ export default {
   detail: (id) => `/orders/${id}`,
   create: "/orders",
   update: (id) => `/orders/${id}`,
-  remove: (id) => `/orders/${id}`
+  remove: (id) => `/orders/${id}`,
+  checkout: "/checkout"
 };
 

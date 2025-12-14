@@ -4,6 +4,7 @@ import vendors from "./vendors";
 import products from "./products";
 import orders from "./orders";
 import users from "./users";
+import websettings from "./websettings";
 
 export default {
   auth,
@@ -11,6 +12,7 @@ export default {
   vendors,
   products,
   orders,
-  users
+  users,
+  websettings
 };
 
